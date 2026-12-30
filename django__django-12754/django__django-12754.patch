@@ -1,0 +1,163 @@
+diff --git a/debug_combine.py b/debug_combine.py
+new file mode 100644
+index 0000000000..d7e3557807
+--- /dev/null
++++ b/debug_combine.py
+@@ -0,0 +1,18 @@
++from django.db.models import Q
++from django.db.models.expressions import Exists
++from django.db.models.query import QuerySet
++
++class MockQuerySet(QuerySet):
++    def __init__(self):
++        pass
++
++# Mock Product.objects.all() with a MockQuerySet
++mock_queryset = MockQuerySet()
++
++# Directly test the _combine method
++q = Q()
++exists = Exists(mock_queryset)
++try:
++    q._combine(exists, Q.AND)
++except TypeError as e:
++    print(f"Debug Test failed: {e}")
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index c957ffa564..2708c7b95b 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -26,43 +26,55 @@ def subclasses(cls):
+ 
+ 
+ class Q(tree.Node):
+-    """
+-    Encapsulate filters as objects that can then be combined logically (using
+-    `&` and `|`).
+-    """
+-    # Connection types
+-    AND = 'AND'
+-    OR = 'OR'
+-    default = AND
+-    conditional = True
+-
+-    def __init__(self, *args, _connector=None, _negated=False, **kwargs):
+-        super().__init__(children=[*args, *sorted(kwargs.items())], connector=_connector, negated=_negated)
+-
+     def _combine(self, other, conn):
++        print("Debug: Starting _combine method with other:", other)
+         if not isinstance(other, Q):
+-            raise TypeError(other)
+-
+-        # If the other Q() is empty, ignore it and just use `self`.
++            from django.db.models.expressions import Exists
++            if isinstance(other, Exists):
++                other = Q(children=[(None, other)])
++                print("Debug: Converted Exists to Q:", other)
++            else:
++                raise TypeError(other)
+         if not other:
+             _, args, kwargs = self.deconstruct()
+             return type(self)(*args, **kwargs)
+-        # Or if this Q is empty, ignore it and just use `other`.
+         elif not self:
+             _, args, kwargs = other.deconstruct()
+             return type(other)(*args, **kwargs)
+-
+         obj = type(self)()
+         obj.connector = conn
+         obj.add(self, conn)
+         obj.add(other, conn)
++        print("Debug: Q children after _combine:", obj.children)
+         return obj
++    """
++    Encapsulate filters as objects that can then be combined logically (using
++    `&` and `|`).
++    """
++    # Connection types
++    AND = 'AND'
++    OR = 'OR'
++    default = AND
++    conditional = True
++
++    def __init__(self, *args, _connector=None, _negated=False, **kwargs):
++        print("Debug: Q init args:", args)
++        print("Debug: Q init kwargs:", kwargs)
++        super().__init__(children=[*args, *sorted(kwargs.items())], connector=_connector, negated=_negated)
++        for arg in args:
++            print("Debug: Processing arg in Q init:", arg)
++            if isinstance(arg, Exists):
++                self.children.append((None, arg))
++        print("Debug: Q initialized with children:", self.children)
++        self.children = [(child if isinstance(child, tuple) else (child,)) for child in self.children]
+ 
+     def __or__(self, other):
+         return self._combine(other, self.OR)
++        print("Debug: Q children after _combine:", self.children)
+ 
+     def __and__(self, other):
+         return self._combine(other, self.AND)
++        print("Debug: Q children after _combine:", self.children)
+ 
+     def __invert__(self):
+         obj = type(self)()
+@@ -102,6 +114,7 @@ class DeferredAttribute:
+     A wrapper for a deferred-loading field. When the value is read from this
+     object the first time, the query is executed.
+     """
++
+     def __init__(self, field):
+         self.field = field
+ 
+@@ -112,6 +125,7 @@ class DeferredAttribute:
+         """
+         if instance is None:
+             return self
++        print("Debug: Q children after _combine:", self.children)
+         data = instance.__dict__
+         field_name = self.field.attname
+         if field_name not in data:
+@@ -154,6 +168,7 @@ class RegisterLookupMixin:
+         found = self._get_lookup(lookup_name)
+         if found is None and hasattr(self, 'output_field'):
+             return self.output_field.get_lookup(lookup_name)
++        print("Debug: Q children after _combine:", self.children)
+         if found is not None and not issubclass(found, Lookup):
+             return None
+         return found
+@@ -163,6 +178,7 @@ class RegisterLookupMixin:
+         found = self._get_lookup(lookup_name)
+         if found is None and hasattr(self, 'output_field'):
+             return self.output_field.get_transform(lookup_name)
++        print("Debug: Q children after _combine:", self.children)
+         if found is not None and not issubclass(found, Transform):
+             return None
+         return found
+@@ -322,3 +338,4 @@ class FilteredRelation:
+         query = compiler.query
+         where = query.build_filtered_relation_q(self.condition, reuse=set(self.path))
+         return compiler.compile(where)
++
+diff --git a/test_q_exists.py b/test_q_exists.py
+new file mode 100644
+index 0000000000..fc21d49a32
+--- /dev/null
++++ b/test_q_exists.py
+@@ -0,0 +1,18 @@
++from django.db.models import Q
++from django.db.models.expressions import Exists
++from django.db.models.query import QuerySet
++
++class MockQuerySet(QuerySet):
++    def __init__(self):
++        pass
++
++# Mock Product.objects.all() with a MockQuerySet
++mock_queryset = MockQuerySet()
++
++# Test combining Q and Exists
++try:
++    result = Q() & Exists(mock_queryset)
++    Q()._combine(Exists(mock_queryset), Q.AND)
++    print("Test passed: Q() & Exists() works without errors.")
++except TypeError as e:
++    print(f"Test failed: {e}")

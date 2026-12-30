@@ -1,0 +1,84 @@
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index 78148f76b0..2a94ce8363 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -52,21 +52,22 @@ class Q(tree.Node):
+             negated=_negated,
+         )
+ 
+-    def _combine(self, other, conn):
+-        if getattr(other, "conditional", False) is False:
+-            raise TypeError(other)
+-        if not self:
+-            return other.copy()
+-        if not other and isinstance(other, Q):
+-            return self.copy()
+-
+-        obj = self.create(connector=conn)
+-        obj.add(self, conn)
+-        obj.add(other, conn)
+-        return obj
+-
++    true_conditions.append(child)
++    return Q(*true_conditions, _connector=self.OR) if len(true_conditions) % 2 == 1 else Q()
++    if getattr(other, "conditional", False) is False:
++    raise TypeError(other)
++    if not self:
++    return other.copy()
++    if not other and isinstance(other, Q):
++    return self.copy()
++    
++    obj = self.create(connector=conn)
++    obj.add(self, conn)
++    obj.add(other, conn)
++    return obj
++    
+     def __or__(self, other):
+-        return self._combine(other, self.OR)
++    return self._combine(other, self.OR)
+ 
+     def __and__(self, other):
+         return self._combine(other, self.AND)
+@@ -444,3 +445,25 @@ class FilteredRelation:
+ 
+     def as_sql(self, compiler, connection):
+         return compiler.compile(self.resolved_condition)
++    def _combine(self, other, conn):
++        if conn == self.XOR:
++            # Implement XOR as a parity operation
++            true_conditions = []
++            for child in self.children + other.children:
++                if isinstance(child, tuple):
++                    true_conditions.append(child)
++            print("DEBUG: self.children =", self.children)
++            print("DEBUG: other.children =", other.children)
++            print("DEBUG: true_conditions =", true_conditions)
++            return Q(*true_conditions, _connector=self.OR) if len(true_conditions) % 2 == 1 else Q()
++        if getattr(other, "conditional", False) is False:
++            raise TypeError(other)
++        if not self:
++            return other.copy()
++        if not other and isinstance(other, Q):
++            return self.copy()
++
++        obj = self.create(connector=conn)
++        obj.add(self, conn)
++        obj.add(other, conn)
++        return obj
+diff --git a/test_xor_behavior.py b/test_xor_behavior.py
+new file mode 100644
+index 0000000000..c290597098
+--- /dev/null
++++ b/test_xor_behavior.py
+@@ -0,0 +1,11 @@
++from django.db.models import Q
++
++# Simulate the issue described in the PR
++def test_xor():
++    print(Q(id=37) ^ Q(id=37))  # Expected: False (0)
++    print(Q(id=37) ^ Q(id=38))  # Expected: True (1)
++    print(Q(id=37) ^ Q(id=38) ^ Q(id=39))  # Expected: True (1)
++    print(Q(id=37) ^ Q(id=37) ^ Q(id=37))  # Expected: True (1)
++    print(Q(id=37) ^ Q(id=37) ^ Q(id=37) ^ Q(id=37))  # Expected: False (0)
++
++test_xor()

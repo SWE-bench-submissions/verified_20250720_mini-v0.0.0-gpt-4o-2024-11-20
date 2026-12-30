@@ -1,0 +1,189 @@
+diff --git a/lib/matplotlib/artist.py b/lib/matplotlib/artist.py
+index 7967f597d4..b6980c25e4 100644
+--- a/lib/matplotlib/artist.py
++++ b/lib/matplotlib/artist.py
+@@ -616,10 +616,12 @@ class Artist:
+         self._url = url
+ 
+     def get_gid(self):
++        print(f"get_gid returning: {self._gid}")
+         """Return the group id."""
+         return self._gid
+ 
+     def set_gid(self, gid):
++        print(f"set_gid called with: {gid}")
+         """
+         Set the (group) id for the artist.
+ 
+diff --git a/lib/matplotlib/backends/backend_svg.py b/lib/matplotlib/backends/backend_svg.py
+index 03b376a698..d17093f23e 100644
+--- a/lib/matplotlib/backends/backend_svg.py
++++ b/lib/matplotlib/backends/backend_svg.py
+@@ -661,6 +661,7 @@ class RendererSVG(RendererBase):
+         writer.end('defs')
+ 
+     def open_group(self, s, gid=None):
++        print(f"open_group called with gid: {gid}")
+         # docstring inherited
+         if gid:
+             self.writer.start('g', id=gid)
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+index efa34dd078..d7bbd0ad48 100644
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -361,6 +361,10 @@ class OffsetBox(martist.Artist):
+         return mtransforms.Bbox.from_bounds(px - xd, py - yd, w, h)
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         """
+         Update the location of children if necessary and draw them
+         to the given *renderer*.
+@@ -546,6 +550,10 @@ class PaddedBox(OffsetBox):
+                 [(0, 0)])
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         # docstring inherited
+         w, h, xdescent, ydescent, offsets = self.get_extent_offsets(renderer)
+         px, py = self.get_offset(w, h, xdescent, ydescent, renderer)
+@@ -659,6 +667,10 @@ class DrawingArea(OffsetBox):
+             a.set_figure(fig)
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         # docstring inherited
+ 
+         dpi_cor = renderer.points_to_pixels(1.)
+@@ -798,6 +810,10 @@ class TextArea(OffsetBox):
+         return w, h, xd, yd
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         # docstring inherited
+         self._text.draw(renderer)
+         _bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
+@@ -880,6 +896,10 @@ class AuxTransformBox(OffsetBox):
+         return ub.width, ub.height, 0., 0.
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         # docstring inherited
+         for c in self._children:
+             c.draw(renderer)
+@@ -1056,6 +1076,10 @@ class AnchoredOffsetbox(OffsetBox):
+             self.patch.set_mutation_scale(fontsize)
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         # docstring inherited
+         if not self.get_visible():
+             return
+@@ -1202,6 +1226,10 @@ class OffsetImage(OffsetBox):
+         return w, h, 0, 0
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         # docstring inherited
+         self.image.draw(renderer)
+         # bbox_artist(self, renderer, fill=False, props=dict(pad=0.))
+@@ -1209,6 +1237,20 @@ class OffsetImage(OffsetBox):
+ 
+ 
+ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
++    def get_gid(self):
++        print(f"AnnotationBbox get_gid returning: {self._gid}")
++        return self._gid
++    def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
++        print(f"self.get_gid() value: {self.get_gid()}")
++        print(f"Passing gid to open_group: {self._gid}")
++        renderer.open_group("annotationbbox", gid=kwargs.get("gid", None))
++        print(f"Passing gid to renderer: {self.get_gid()}")
++        super().draw(renderer)
++        renderer.close_group("annotationbbox")
+     """
+     Container for an `OffsetBox` referring to a specific position *xy*.
+ 
+@@ -1235,6 +1277,9 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
+                  arrowprops=None,
+                  fontsize=None,
+                  **kwargs):
++        self.set_gid(kwargs.pop("gid", None))
++        self._gid = kwargs.get("gid", None)
++        print(f"AnnotationBbox _gid after set_gid: {self._gid}")
+         """
+         Parameters
+         ----------
+@@ -1447,6 +1492,10 @@ or callable, default: value of *xycoords*
+             self.arrow_patch.set_patchA(patchA)
+ 
+     def draw(self, renderer):
++        renderer.open_group("annotationbbox", gid="Hardcoded_Label")
++        self._gid = self.get_gid()
++        print("AnnotationBbox draw method called")
++        print(f"AnnotationBbox _gid during draw: {self._gid}")
+         # docstring inherited
+         if renderer is not None:
+             self._renderer = renderer
+diff --git a/output.svg b/output.svg
+new file mode 100644
+index 0000000000..ef392a8459
+Binary files /dev/null and b/output.svg differ
+diff --git a/test_annotationbbox_gid.py b/test_annotationbbox_gid.py
+new file mode 100644
+index 0000000000..f715c59917
+--- /dev/null
++++ b/test_annotationbbox_gid.py
+@@ -0,0 +1,27 @@
++import numpy as np
++import matplotlib.pyplot as plt
++from matplotlib.offsetbox import OffsetImage, AnnotationBbox
++
++# Create a figure and axis
++fig, ax = plt.subplots()
++
++# Load an example image
++# Placeholder rectangle
++arr_img = np.ones((10, 10, 3))
++
++# Define the position
++xy = [0.3, 0.55]
++
++# Create an OffsetImage and AnnotationBbox
++imagebox = OffsetImage(arr_img, zoom=0.1)
++imagebox.image.axes = ax
++
++ab = AnnotationBbox(imagebox, xy, xybox=(120., -80.), xycoords='data',
++                    gid="My_label",
++                    boxcoords="offset points", pad=0.5,
++                    arrowprops=dict(arrowstyle="->", connectionstyle="angle,angleA=0,angleB=90,rad=3"))
++ab.set_gid('My_label')
++ax.add_artist(ab)
++
++# Save the figure as an SVG
++fig.savefig("output.svg", format="svg")

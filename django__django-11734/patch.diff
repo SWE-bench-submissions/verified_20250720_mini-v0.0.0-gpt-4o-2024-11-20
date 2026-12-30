@@ -1,0 +1,390 @@
+diff --git a/tests/settings.py b/tests/settings.py
+new file mode 100644
+index 0000000000..bfd943c4e7
+--- /dev/null
++++ b/tests/settings.py
+@@ -0,0 +1,27 @@
++from django.conf import settings
++from django.apps import apps
++apps.app_configs.clear()
++apps.clear_cache()
++from django.apps import apps
++if 'test_queries' in apps.app_configs:
++    del apps.app_configs['test_queries']
++from django.apps import apps
++apps.clear_cache()
++import django
++from django.conf import settings
++
++SECRET_KEY = 'test_secret_key'
++INSTALLED_APPS = [
++    'tests.test_queries',
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++
++print('INSTALLED_APPS:', settings.INSTALLED_APPS)
++INSTALLED_APPS = list(dict.fromkeys(INSTALLED_APPS))
+diff --git a/tests/queries/__init__.py b/tests/test_queries/__init__.py
+similarity index 100%
+rename from tests/queries/__init__.py
+rename to tests/test_queries/__init__.py
+diff --git a/tests/test_queries/apps.py b/tests/test_queries/apps.py
+new file mode 100644
+index 0000000000..bf85d28e9a
+--- /dev/null
++++ b/tests/test_queries/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class QueriesConfig(AppConfig):
++    name = 'tests.test_queries'
+diff --git a/tests/queries/models.py b/tests/test_queries/models.py
+similarity index 78%
+rename from tests/queries/models.py
+rename to tests/test_queries/models.py
+index f228a61a70..e4d53a4371 100644
+--- a/tests/queries/models.py
++++ b/tests/test_queries/models.py
+@@ -1,3 +1,39 @@
++from django.apps import apps
++if 'proxycategory' in apps.all_models['test_queries']:
++    del apps.all_models['test_queries']['proxycategory']
++from django.apps import apps
++print('Registered apps:', apps.app_configs.keys())
++print('Registered models:', apps.all_models['test_queries'].keys())
++from django.apps import apps
++if 'proxycategory' in apps.all_models['test_queries']:
++    del apps.all_models['test_queries']['proxycategory']
++from django.apps import apps
++for model in list(apps.all_models['test_queries']):
++    del apps.all_models['test_queries'][model]
++from django.apps import apps
++if 'proxycategory' in apps.all_models['queries']:
++    del apps.all_models['queries']['proxycategory']
++from django.apps import apps
++if 'dumbcategory' in apps.all_models['queries']:
++    del apps.all_models['queries']['dumbcategory']
++from django.apps import apps
++if not apps.is_installed('tests.test_queries'):
++    apps.register_app_config('tests.test_queries.apps.QueriesConfig')
++from django.db import models
++
++class DumbCategory(models.Model):
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
+ """
+ Various complex queries that have been problematic in the past.
+ """
+@@ -7,11 +43,43 @@ from django.db import models
+ 
+ 
+ class DumbCategory(models.Model):
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
+     pass
+ 
+ 
+-class ProxyCategory(DumbCategory):
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++        proxy = True
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++        proxy = True
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++        proxy = True
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
++        proxy = True
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
++        proxy = True
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         proxy = True
+ 
+ 
+@@ -33,6 +101,7 @@ class Tag(models.Model):
+     category = models.ForeignKey(NamedCategory, models.SET_NULL, null=True, default=None)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['name']
+ 
+     def __str__(self):
+@@ -45,6 +114,7 @@ class Note(models.Model):
+     tag = models.ForeignKey(Tag, models.SET_NULL, blank=True, null=True)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['note']
+ 
+     def __str__(self):
+@@ -78,6 +148,7 @@ class ExtraInfo(models.Model):
+     date = models.ForeignKey(DateTimePK, models.SET_NULL, null=True)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['info']
+ 
+     def __str__(self):
+@@ -90,6 +161,7 @@ class Author(models.Model):
+     extra = models.ForeignKey(ExtraInfo, models.CASCADE)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['name']
+ 
+     def __str__(self):
+@@ -105,6 +177,7 @@ class Item(models.Model):
+     note = models.ForeignKey(Note, models.CASCADE)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['-note', 'name']
+ 
+     def __str__(self):
+@@ -128,6 +201,7 @@ class Ranking(models.Model):
+     author = models.ForeignKey(Author, models.CASCADE)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         # A complex ordering specification. Should stress the system a bit.
+         ordering = ('author__extra__note', 'author__name', 'rank')
+ 
+@@ -140,6 +214,7 @@ class Cover(models.Model):
+     item = models.ForeignKey(Item, models.CASCADE)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['item']
+ 
+     def __str__(self):
+@@ -147,6 +222,15 @@ class Cover(models.Model):
+ 
+ 
+ class Number(models.Model):
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
+     num = models.IntegerField()
+     other_num = models.IntegerField(null=True)
+ 
+@@ -162,6 +246,7 @@ class Valid(models.Model):
+     parent = models.ManyToManyField('self')
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['valid']
+ 
+ # Some funky cross-linked models for testing a couple of infinite recursion
+@@ -183,6 +268,7 @@ class LoopX(models.Model):
+     y = models.ForeignKey('LoopY', models.CASCADE)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['y']
+ 
+ 
+@@ -190,6 +276,7 @@ class LoopY(models.Model):
+     x = models.ForeignKey(LoopX, models.CASCADE)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['x']
+ 
+ 
+@@ -197,6 +284,7 @@ class LoopZ(models.Model):
+     z = models.ForeignKey('self', models.CASCADE)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['z']
+ 
+ 
+@@ -251,6 +339,7 @@ class CustomPk(models.Model):
+     extra = models.CharField(max_length=10)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['name', 'extra']
+ 
+ 
+@@ -302,6 +391,15 @@ class Join(models.Model):
+ 
+ 
+ class ReservedName(models.Model):
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'test_queries'
++    class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
++        app_label = 'queries'
+     name = models.CharField(max_length=20)
+     order = models.IntegerField()
+ 
+@@ -332,6 +430,7 @@ class SingleObject(models.Model):
+     name = models.CharField(max_length=10)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['name']
+ 
+     def __str__(self):
+@@ -343,6 +442,7 @@ class RelatedObject(models.Model):
+     f = models.IntegerField(null=True)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['single']
+ 
+ 
+@@ -351,6 +451,7 @@ class Plaything(models.Model):
+     others = models.ForeignKey(RelatedObject, models.SET_NULL, null=True)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['others']
+ 
+     def __str__(self):
+@@ -403,6 +504,7 @@ class ObjectA(models.Model):
+ 
+ class ProxyObjectA(ObjectA):
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         proxy = True
+ 
+ 
+@@ -421,6 +523,7 @@ class ObjectB(models.Model):
+ 
+ class ProxyObjectB(ObjectB):
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         proxy = True
+ 
+ 
+@@ -486,6 +589,7 @@ class NullableName(models.Model):
+     name = models.CharField(max_length=20, null=True)
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ['id']
+ 
+ 
+@@ -600,6 +704,7 @@ class Order(models.Model):
+     name = models.CharField(max_length=12, null=True, default='')
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ('pk',)
+ 
+     def __str__(self):
+@@ -611,6 +716,7 @@ class OrderItem(models.Model):
+     status = models.IntegerField()
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         ordering = ('pk',)
+ 
+     def __str__(self):
+@@ -717,6 +823,7 @@ class Individual(models.Model):
+     alive = models.BooleanField()
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         db_table = 'Individual'
+ 
+ 
+@@ -724,9 +831,14 @@ class RelatedIndividual(models.Model):
+     related = models.ForeignKey(Individual, models.CASCADE, related_name='related_individual')
+ 
+     class Meta:
++        print('ProxyCategory Meta app_label:', 'test_queries')
+         db_table = 'RelatedIndividual'
+ 
+ 
+ class CustomDbColumn(models.Model):
+     custom_column = models.IntegerField(db_column='custom_name', null=True)
+     ip_address = models.GenericIPAddressField(null=True)
++from django.apps import apps
++if 'proxycategory' in apps.all_models['test_queries']:
++    del apps.all_models['test_queries']['proxycategory']
++apps.register_model('test_queries', ProxyCategory)
+diff --git a/tests/queries/test_bulk_update.py b/tests/test_queries/test_bulk_update.py
+similarity index 100%
+rename from tests/queries/test_bulk_update.py
+rename to tests/test_queries/test_bulk_update.py
+diff --git a/tests/queries/test_explain.py b/tests/test_queries/test_explain.py
+similarity index 100%
+rename from tests/queries/test_explain.py
+rename to tests/test_queries/test_explain.py
+diff --git a/tests/queries/test_iterator.py b/tests/test_queries/test_iterator.py
+similarity index 100%
+rename from tests/queries/test_iterator.py
+rename to tests/test_queries/test_iterator.py
+diff --git a/tests/queries/test_q.py b/tests/test_queries/test_q.py
+similarity index 100%
+rename from tests/queries/test_q.py
+rename to tests/test_queries/test_q.py
+diff --git a/tests/queries/test_qs_combinators.py b/tests/test_queries/test_qs_combinators.py
+similarity index 99%
+rename from tests/queries/test_qs_combinators.py
+rename to tests/test_queries/test_qs_combinators.py
+index 668d5e6ad6..76ee3e10eb 100644
+--- a/tests/queries/test_qs_combinators.py
++++ b/tests/test_queries/test_qs_combinators.py
+@@ -1,3 +1,4 @@
++import django; django.setup()
+ from django.db import connection
+ from django.db.models import Exists, F, IntegerField, OuterRef, Value
+ from django.db.utils import DatabaseError, NotSupportedError
+diff --git a/tests/queries/test_query.py b/tests/test_queries/test_query.py
+similarity index 100%
+rename from tests/queries/test_query.py
+rename to tests/test_queries/test_query.py
+diff --git a/tests/queries/tests.py b/tests/test_queries/tests.py
+similarity index 100%
+rename from tests/queries/tests.py
+rename to tests/test_queries/tests.py

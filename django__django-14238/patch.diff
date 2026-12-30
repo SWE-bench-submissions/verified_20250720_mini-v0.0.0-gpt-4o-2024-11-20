@@ -1,0 +1,45 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 0f53d9c30b..0ce7de02c6 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -2524,7 +2524,7 @@ class AutoFieldMeta(type):
+         return isinstance(instance, self._subclasses) or super().__instancecheck__(instance)
+ 
+     def __subclasscheck__(self, subclass):
+-        return subclass in self._subclasses or super().__subclasscheck__(subclass)
++        return issubclass(subclass, self._subclasses) or super().__subclasscheck__(subclass)
+ 
+ 
+ class AutoField(AutoFieldMixin, IntegerField, metaclass=AutoFieldMeta):
+diff --git a/test_default_auto_field.py b/test_default_auto_field.py
+new file mode 100644
+index 0000000000..d39bb6241b
+--- /dev/null
++++ b/test_default_auto_field.py
+@@ -0,0 +1,26 @@
++from django.conf import settings
++from django.apps import apps, AppConfig
++from django.db import models
++
++# Define a custom BigAutoField subclass
++class MyBigAutoField(models.BigAutoField):
++    pass
++
++# Configure Django settings
++settings.configure(
++    DEFAULT_AUTO_FIELD='__main__.MyBigAutoField',
++    INSTALLED_APPS=['__main__'],
++)
++
++# Define a dummy AppConfig
++class TestAppConfig(AppConfig):
++    name = '__main__'
++
++# Populate the app registry
++apps.populate(settings.INSTALLED_APPS)
++
++# Define a model to test the fix
++class MyModel(models.Model):
++    pass
++
++print("Test passed: No errors occurred.")

@@ -1,0 +1,120 @@
+diff --git a/django/db/models/fields/related.py b/django/db/models/fields/related.py
+index d517d7269b..c2aea9c730 100644
+--- a/django/db/models/fields/related.py
++++ b/django/db/models/fields/related.py
+@@ -914,7 +914,7 @@ class ForeignKey(ForeignObject):
+             return
+ 
+         using = router.db_for_read(self.remote_field.model, instance=model_instance)
+-        qs = self.remote_field.model._default_manager.using(using).filter(
++        qs = self.remote_field.model._base_manager.using(using).filter(
+             **{self.remote_field.field_name: value}
+         )
+         qs = qs.complex_filter(self.get_limit_choices_to())
+diff --git a/test_foreignkey_validation.py b/test_foreignkey_validation.py
+new file mode 100644
+index 0000000000..1115fec07b
+--- /dev/null
++++ b/test_foreignkey_validation.py
+@@ -0,0 +1,101 @@
++from django.conf import settings
++import django
++settings.configure(
++SECRET_KEY="test_secret_key",
++INSTALLED_APPS=["test_foreignkey_validation"],
++DATABASES={
++"default": {
++"ENGINE": "django.db.backends.sqlite3",
++"NAME": ":memory:",
++}
++}
++)
++django.setup()
++INSTALLED_APPS=["test_foreignkey_validation"],
++DATABASES={
++"default": {
++"ENGINE": "django.db.backends.sqlite3",
++"NAME": ":memory:",
++}
++},
++
++
++from django.apps import AppConfig
++
++class TestForeignKeyValidationConfig(AppConfig):
++    
++    name = "test_foreignkey_validation"
++
++from django.db import models
++from django import forms
++
++# Custom manager to exclude archived articles by default
++    class ArticleManager(models.Manager):
++    def get_queryset(self):
++    return super().get_queryset().filter(archived=False)
++    
++    # Article model with a custom manager
++    class Article(models.Model):
++    title = models.CharField(max_length=100)
++    archived = models.BooleanField(default=False)
++    objects = ArticleManager()
++    
++    # FavoriteArticles model with a ForeignKey to Article
++    class FavoriteArticles(models.Model):
++article = models.ForeignKey(Article, on_delete=models.CASCADE)
++
++# Form to select favorite articles, including archived ones
++class FavoriteArticlesForm(forms.ModelForm):
++class Meta:
++model = FavoriteArticles
++fields = '__all__'
++
++def __init__(self, *args, **kwargs):
++super().__init__(*args, **kwargs)
++self.fields['article'].queryset = Article._base_manager.all()
++
++# Test setup
++def test_foreignkey_validation():
++# Create an archived article
++archived_article = Article.objects.create(title="Archived Article", archived=True)
++# Create a form instance with the archived article
++form = FavoriteArticlesForm(data={'article': archived_article.id})
++# Check if the form is valid
++if form.is_valid():
++print("Test Passed: Archived article is valid.")
++else:
++print("Test Failed: Archived article is invalid.")
++
++# Run the test
++if __name__ == "__main__":
++from django.conf import settings
++
++settings.configure(
++SECRET_KEY="test_secret_key",
++INSTALLED_APPS=["test_foreignkey_validation"],
++DATABASES={
++"default": {
++"ENGINE": "django.db.backends.sqlite3",
++"NAME": ":memory:",
++}
++}
++)
++django.setup()
++# Configure Django settings
++INSTALLED_APPS=["test_foreignkey_validation.TestForeignKeyValidationConfig"],
++DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},
++)
++settings.configure(
++SECRET_KEY="test_secret_key",
++INSTALLED_APPS=["test_foreignkey_validation"],
++DATABASES={
++"default": {
++"ENGINE": "django.db.backends.sqlite3",
++"NAME": ":memory:",
++}
++}
++)
++django.setup()
++
++# Run the test
++test_foreignkey_validation()

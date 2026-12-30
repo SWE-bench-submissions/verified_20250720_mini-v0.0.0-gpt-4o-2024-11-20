@@ -1,0 +1,71 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index d9c9b0db04..4a52737e55 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -690,7 +690,8 @@ class QuerySet:
+         assert not self.query.is_sliced, \
+             "Cannot use 'limit' or 'offset' with in_bulk"
+         if field_name != 'pk' and not self.model._meta.get_field(field_name).unique:
+-            raise ValueError("in_bulk()'s field_name must be a unique field but %r isn't." % field_name)
++            if not any(field_name in constraint.fields for constraint in self.model._meta.total_unique_constraints):
++                    raise ValueError("in_bulk()'s field_name must be a unique field but %r isn't." % field_name)
+         if id_list is not None:
+             if not id_list:
+                 return {}
+diff --git a/test_in_bulk_fix/__init__.py b/test_in_bulk_fix/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/test_in_bulk_fix/__main__.py b/test_in_bulk_fix/__main__.py
+new file mode 100644
+index 0000000000..0650744f6b
+--- /dev/null
++++ b/test_in_bulk_fix/__main__.py
+@@ -0,0 +1 @@
++from . import models
+diff --git a/test_in_bulk_fix/models.py b/test_in_bulk_fix/models.py
+new file mode 100644
+index 0000000000..aab0e7a555
+--- /dev/null
++++ b/test_in_bulk_fix/models.py
+@@ -0,0 +1,41 @@
++import os
++import django
++from django.conf import settings
++from django.db import models, connection
++
++# Configure minimal settings
++if not settings.configured:
++    settings.configure(
++        INSTALLED_APPS=["test_in_bulk_fix"],
++        DATABASES={
++            "default": {
++                "ENGINE": "django.db.backends.sqlite3",
++                "NAME": ":memory:",
++            }
++        }
++    )
++    django.setup()
++
++# Define a test model with a UniqueConstraint
++class Article(models.Model):
++    slug = models.CharField(max_length=255)
++
++    class Meta:
++        app_label = "test_in_bulk_fix"
++        constraints = [
++            models.UniqueConstraint(fields=["slug"], name="article_slug_unique")
++        ]
++
++# Create the database table
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(Article)
++
++# Insert test data
++Article.objects.create(slug="test-slug")
++
++# Test the in_bulk method
++try:
++    result = Article.objects.in_bulk(field_name="slug")
++    print("Test passed:", result)
++except ValueError as e:
++    print("Test failed:", e)

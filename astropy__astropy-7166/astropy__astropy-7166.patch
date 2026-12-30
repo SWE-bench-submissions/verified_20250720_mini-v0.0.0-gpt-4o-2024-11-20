@@ -1,0 +1,180 @@
+diff --git a/django/contrib/auth/tokens.py b/django/contrib/auth/tokens.py
+index 93e2d71af2..1e84580b4f 100644
+--- a/django/contrib/auth/tokens.py
++++ b/django/contrib/auth/tokens.py
+@@ -94,7 +94,7 @@ class PasswordResetTokenGenerator:
+         # Truncate microseconds so that tokens are consistent even if the
+         # database doesn't support microseconds.
+         login_timestamp = '' if user.last_login is None else user.last_login.replace(microsecond=0, tzinfo=None)
+-        return str(user.pk) + user.password + str(login_timestamp) + str(timestamp)
++        return str(user.pk) + user.password + str(login_timestamp) + str(timestamp) + (user.email or '')
+ 
+     def _num_seconds(self, dt):
+         return int((dt - datetime(2001, 1, 1)).total_seconds())
+diff --git a/initialize_test_db.py b/initialize_test_db.py
+new file mode 100644
+index 0000000000..32594dc519
+--- /dev/null
++++ b/initialize_test_db.py
+@@ -0,0 +1,22 @@
++import django
++from django.core.management import call_command
++from django.conf import settings
++
++if not settings.configured:
++    settings.configure(
++        SECRET_KEY='test-secret-key',
++        INSTALLED_APPS=[
++            'django.contrib.auth',
++            'django.contrib.contenttypes',
++            'django.contrib.sessions',
++        ],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++    )
++
++django.setup()
++call_command('migrate')
+diff --git a/test_db.sqlite3 b/test_db.sqlite3
+new file mode 100644
+index 0000000000..14489cf2f5
+Binary files /dev/null and b/test_db.sqlite3 differ
+diff --git a/tests/auth_tests/test_settings.py b/tests/auth_tests/test_settings.py
+new file mode 100644
+index 0000000000..27a0ba6cc8
+--- /dev/null
++++ b/tests/auth_tests/test_settings.py
+@@ -0,0 +1,39 @@
++import os
++
++BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++
++SECRET_KEY = 'test-secret-key'
++
++INSTALLED_APPS = [
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++    'django.contrib.sessions',
++]
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': '/testbed/tests/db.sqlite3',
++        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
++    }
++}
++
++MIDDLEWARE = [
++    'django.contrib.sessions.middleware.SessionMiddleware',
++    'django.contrib.auth.middleware.AuthenticationMiddleware',
++]
++
++TEMPLATES = [{
++    'BACKEND': 'django.template.backends.django.DjangoTemplates',
++    'DIRS': [],
++    'APP_DIRS': True,
++    'OPTIONS': {
++        'context_processors': [
++            'django.template.context_processors.request',
++            'django.contrib.auth.context_processors.auth',
++            'django.contrib.messages.context_processors.messages',
++        ],
++    },
++}]
++
++PASSWORD_RESET_TIMEOUT = 3600
+diff --git a/tests/auth_tests/test_setup.py b/tests/auth_tests/test_setup.py
+new file mode 100644
+index 0000000000..32594dc519
+--- /dev/null
++++ b/tests/auth_tests/test_setup.py
+@@ -0,0 +1,22 @@
++import django
++from django.core.management import call_command
++from django.conf import settings
++
++if not settings.configured:
++    settings.configure(
++        SECRET_KEY='test-secret-key',
++        INSTALLED_APPS=[
++            'django.contrib.auth',
++            'django.contrib.contenttypes',
++            'django.contrib.sessions',
++        ],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++    )
++
++django.setup()
++call_command('migrate')
+diff --git a/tests/auth_tests/test_tokens.py b/tests/auth_tests/test_tokens.py
+index bba435be84..3625635f2b 100644
+--- a/tests/auth_tests/test_tokens.py
++++ b/tests/auth_tests/test_tokens.py
+@@ -1,3 +1,5 @@
++from django.conf import settings; print('DATABASES:', settings.DATABASES)
++import django; django.setup()
+ from datetime import datetime, timedelta
+ 
+ from django.conf import settings
+@@ -110,3 +112,19 @@ class TokenGeneratorTest(TestCase):
+         legacy_token = p_old_generator.make_token(user)
+         self.assertIs(p_old_generator.check_token(user, legacy_token), True)
+         self.assertIs(p_new_generator.check_token(user, legacy_token), True)
++
++    def test_email_change_invalidates_token(self):
++        """
++        Changing a user's email address should invalidate the password reset token.
++        """
++        user = User.objects.create_user('emailchangeuser', 'oldemail@example.com', 'testpw')
++        token_generator = PasswordResetTokenGenerator()
++        token = token_generator.make_token(user)
++        self.assertTrue(token_generator.check_token(user, token))
++
++        # Change the user's email
++        user.email = 'newemail@example.com'
++        user.save()
++
++        # The token should now be invalid
++        self.assertFalse(token_generator.check_token(user, token))
+diff --git a/tests/auth_tests/test_tokens_setup.py b/tests/auth_tests/test_tokens_setup.py
+new file mode 100644
+index 0000000000..d355674a34
+--- /dev/null
++++ b/tests/auth_tests/test_tokens_setup.py
+@@ -0,0 +1,22 @@
++import django
++from django.core.management import call_command
++from django.conf import settings
++
++if not settings.configured:
++    settings.configure(
++        SECRET_KEY='test-secret-key',
++        INSTALLED_APPS=[
++            'django.contrib.auth',
++            'django.contrib.contenttypes',
++            'django.contrib.sessions',
++        ],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': '/testbed/tests/db.sqlite3',
++            }
++        },
++    )
++
++django.setup()
++call_command('migrate')
+diff --git a/tests/db.sqlite3 b/tests/db.sqlite3
+new file mode 100644
+index 0000000000..f782e664a0
+Binary files /dev/null and b/tests/db.sqlite3 differ

@@ -1,0 +1,189 @@
+diff --git a/doc/conf.py b/doc/conf.py
+index 85607681c..5de8b6307 100644
+--- a/doc/conf.py
++++ b/doc/conf.py
+@@ -1,3 +1,27 @@
++def subst_vars_replace(app, docname, source):
++    import os
++    def process_includes(content):
++        lines = content.splitlines()
++        for i, line in enumerate(lines):
++            if line.startswith('.. include::'):
++                include_path = line.split('::')[1].strip()
++                if os.path.exists(include_path):
++                    with open(include_path, 'r') as f:
++                        included_content = f.read()
++                    lines[i] = process_includes(included_content)
++        return '
++'.join(lines).replace('&REPLACE_ME;', 'REPLACED')
++    source[0] = process_includes(source[0])
++
++
++
++
++
++
++
++
++
++
+ # Sphinx documentation build configuration file
+ 
+ import os
+@@ -233,6 +257,7 @@ def setup(app):
+     from sphinx.util.docfields import GroupedField
+     app.connect('autodoc-process-docstring', cut_lines(4, what=['module']))
+     app.connect('source-read', linkify_issues_in_changelog)
++    app.connect('source-read', subst_vars_replace)
+     app.add_object_type('confval', 'confval',
+                         objname='configuration value',
+                         indextemplate='pair: %s; configuration value')
+diff --git a/doc/index.rst b/doc/index.rst
+index e9aea1c60..f2dec1395 100644
+--- a/doc/index.rst
++++ b/doc/index.rst
+@@ -1,117 +1,6 @@
+-=======
+-Welcome
+-=======
++This is a test
++==============
+ 
+-.. epigraph:: Sphinx makes it easy to create intelligent and beautiful documentation.
++.. include:: something-to-include.rst
+ 
+-Here are some of Sphinx's major features:
+-
+-* **Output formats:** HTML (including Windows HTML Help), LaTeX (for printable
+-  PDF versions), ePub, Texinfo, manual pages, plain text
+-* **Extensive cross-references:** semantic markup and automatic links for
+-  functions, classes, citations, glossary terms and similar pieces of
+-  information
+-* **Hierarchical structure:** easy definition of a document tree, with automatic
+-  links to siblings, parents and children
+-* **Automatic indices:** general index as well as a language-specific module
+-  indices
+-* **Code handling:** automatic highlighting using the Pygments_ highlighter
+-* **Extensions:** automatic testing of code snippets, inclusion of docstrings
+-  from Python modules (API docs) via :ref:`built-in extensions
+-  <builtin-extensions>`, and much more functionality via :ref:`third-party
+-  extensions <third-party-extensions>`.
+-* **Themes:** modify the look and feel of outputs via :doc:`creating themes
+-  <development/theming>`, and re-use many :ref:`third-party themes
+-  <third-party-themes>`.
+-* **Contributed extensions:** dozens of extensions :ref:`contributed by users
+-  <third-party-extensions>`; most of them installable from PyPI.
+-
+-.. _reStructuredText: https://docutils.sourceforge.io/rst.html
+-.. _Docutils: https://docutils.sourceforge.io/
+-.. _Pygments: https://pygments.org/
+-
+-Sphinx uses the reStructuredText_ markup language by default, and can read
+-:ref:`MyST markdown <markdown>` via third-party extensions. Both of these
+-are powerful and straightforward to use, and have functionality
+-for complex documentation and publishing workflows. They both build upon
+-Docutils_ to parse and write documents.
+-
+-See below for how to navigate Sphinx's documentation.
+-
+-.. seealso::
+-
+-   The `Sphinx documentation Table of Contents <contents.html>`_ has
+-   a full list of this site's pages.
+-
+-.. _get-started:
+-
+-Get started
+-===========
+-
+-These sections cover the basics of getting started with Sphinx, including
+-creating and building your own documentation from scratch.
+-
+-.. toctree::
+-   :maxdepth: 2
+-   :caption: Get started
+-
+-   usage/quickstart
+-   usage/installation
+-   tutorial/index
+-
+-.. _user-guides:
+-
+-User Guides
+-===========
+-
+-These sections cover various topics in using and extending Sphinx for various
+-use-cases. They are a comprehensive guide to using Sphinx in many contexts and
+-assume more knowledge of Sphinx. If you are new to Sphinx, we recommend
+-starting with :ref:`get-started`.
+-
+-.. toctree::
+-   :maxdepth: 2
+-   :caption: User Guides
+-
+-   usage/index
+-   development/index
+-   latex
+-   extdev/index
+-
+-Community guide
+-===============
+-
+-Sphinx is community supported and welcomes contributions from anybody.
+-The sections below should help you get started joining the Sphinx community
+-as well as contributing.
+-
+-See the :doc:`Sphinx contributors' guide <internals/contributing>` if you would
+-like to contribute to the project.
+-
+-.. toctree::
+-   :maxdepth: 2
+-   :caption: Community
+-
+-   support
+-   internals/index
+-   faq
+-   authors
+-
+-Reference guide
+-===============
+-
+-Reference documentation is more complete and programmatic in nature, it is a
+-collection of information that can be quickly referenced. If you would like
+-usecase-driven documentation, see :ref:`get-started` or :ref:`user-guides`.
+-
+-.. toctree::
+-   :maxdepth: 2
+-   :caption: Reference
+-
+-   man/index
+-   usage/configuration
+-   usage/extensions/index
+-   usage/restructuredtext/index
+-   glossary
+-   changes
+-   examples
++&REPLACE_ME;
+diff --git a/doc/something-to-include.rst b/doc/something-to-include.rst
+new file mode 100644
+index 000000000..e63253568
+--- /dev/null
++++ b/doc/something-to-include.rst
+@@ -0,0 +1,4 @@
++Testing
++=======
++
++&REPLACE_ME;
+diff --git a/tox.ini b/tox.ini
+index a3dc56211..c76147de3 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -24,7 +24,7 @@ setenv =
+     PYTHONWARNINGS = error
+     PYTEST_ADDOPTS = {env:PYTEST_ADDOPTS:} --color yes
+ commands=
+-    python -X dev -X warn_default_encoding -m pytest --durations 25 {posargs}
++    python -X dev -X warn_default_encoding -m pytest -rA --durations 25 {posargs}
+ 
+ [testenv:docs]
+ basepython = python3

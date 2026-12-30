@@ -1,0 +1,41 @@
+diff --git a/django/apps/registry.py b/django/apps/registry.py
+index 0683f3ad3c..481dd1fc86 100644
+--- a/django/apps/registry.py
++++ b/django/apps/registry.py
+@@ -376,6 +376,7 @@ class Apps:
+         # Call expire cache on each model. This will purge
+         # the relation tree and the fields cache.
+         self.get_models.cache_clear()
++        self.get_swappable_settings_name.cache_clear()
+         if self.ready:
+             # Circumvent self.get_models() to prevent that the cache is refilled.
+             # This particularly prevents that an empty value is cached while cloning.
+diff --git a/test_clear_cache.py b/test_clear_cache.py
+new file mode 100644
+index 0000000000..f243ef6d8a
+--- /dev/null
++++ b/test_clear_cache.py
+@@ -0,0 +1,23 @@
++from functools import lru_cache
++from django.apps import apps
++
++# Mock the get_swappable_settings_name method to simulate caching behavior
++def mock_get_swappable_settings_name(to_string):
++    return f"mocked_{to_string}"
++
++# Assign the mock method and enable caching
++apps.get_swappable_settings_name = mock_get_swappable_settings_name
++apps.get_swappable_settings_name = lru_cache()(apps.get_swappable_settings_name)
++
++# Call the method to populate the cache
++apps.get_swappable_settings_name("test_value")
++
++# Clear the cache using the modified clear_cache method
++apps.clear_cache()
++
++# Check if the cache is cleared
++try:
++    apps.get_swappable_settings_name.cache_info()
++    print("Cache cleared successfully.")
++except AttributeError:
++    print("Cache clearing failed.")

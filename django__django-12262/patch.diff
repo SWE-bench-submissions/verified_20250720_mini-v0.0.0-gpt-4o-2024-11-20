@@ -1,0 +1,222 @@
+diff --git a/django/template/library.py b/django/template/library.py
+index 20bc86dac8..60c383599b 100644
+--- a/django/template/library.py
++++ b/django/template/library.py
+@@ -32,7 +32,7 @@ class Library:
+             if callable(name):
+                 # @register.tag
+                 return self.tag_function(name)
+-            else:
++    else:
+                 # @register.tag('somename') or @register.tag(name='somename')
+                 def dec(func):
+                     return self.tag(name, func)
+@@ -41,15 +41,15 @@ class Library:
+             # register.tag('somename', somefunc)
+             self.tags[name] = compile_function
+             return compile_function
+-        else:
+-            raise ValueError(
++    else:
++        raise ValueError(
+                 "Unsupported arguments to Library.tag: (%r, %r)" %
+                 (name, compile_function),
+             )
+ 
+     def tag_function(self, func):
+         self.tags[getattr(func, "_decorated_function", func).__name__] = func
+-        return func
++    return func
+ 
+     def filter(self, name=None, filter_func=None, **flags):
+         """
+@@ -63,12 +63,12 @@ class Library:
+             # @register.filter()
+             def dec(func):
+                 return self.filter_function(func, **flags)
+-            return dec
++        return dec
+         elif name is not None and filter_func is None:
+             if callable(name):
+                 # @register.filter
+                 return self.filter_function(name, **flags)
+-            else:
++    else:
+                 # @register.filter('somename') or @register.filter(name='somename')
+                 def dec(func):
+                     return self.filter(name, func, **flags)
+@@ -87,8 +87,8 @@ class Library:
+                         setattr(filter_func._decorated_function, attr, value)
+             filter_func._filter_name = name
+             return filter_func
+-        else:
+-            raise ValueError(
++    else:
++        raise ValueError(
+                 "Unsupported arguments to Library.filter: (%r, %r)" %
+                 (name, filter_func),
+             )
+@@ -120,18 +120,19 @@ class Library:
+                     parser, bits, params, varargs, varkw, defaults,
+                     kwonly, kwonly_defaults, takes_context, function_name,
+                 )
+-                return SimpleNode(func, takes_context, args, kwargs, target_var)
+-            self.tag(function_name, compile_func)
+-            return func
+-
+-        if func is None:
+-            # @register.simple_tag(...)
+-            return dec
+-        elif callable(func):
+-            # @register.simple_tag
+-            return dec(func)
+-        else:
+-            raise ValueError("Invalid arguments provided to simple_tag")
++    kwargs = {k: v.resolve({}) if hasattr(v, "resolve") else v for k, v in kwargs.items()}
++    return SimpleNode(func, takes_context, args, kwargs, target_var)
++    self.tag(function_name, compile_func)
++    return func
++
++    if func is None:
++    # @register.simple_tag(...)
++        return dec
++    elif callable(func):
++    # @register.simple_tag
++        return dec(func)
++    else:
++        raise ValueError("Invalid arguments provided to simple_tag")
+ 
+     def inclusion_tag(self, filename, func=None, takes_context=None, name=None):
+         """
+@@ -156,8 +157,8 @@ class Library:
+                 return InclusionNode(
+                     func, takes_context, args, kwargs, filename,
+                 )
+-            self.tag(function_name, compile_func)
+-            return func
++    self.tag(function_name, compile_func)
++    return func
+         return dec
+ 
+ 
+@@ -221,7 +222,7 @@ class InclusionNode(TagHelperNode):
+                 t = self.filename.template
+             elif not isinstance(self.filename, str) and is_iterable(self.filename):
+                 t = context.template.engine.select_template(self.filename)
+-            else:
++    else:
+                 t = context.template.engine.get_template(self.filename)
+             context.render_context[self] = t
+         new_context = context.new(_dict)
+@@ -244,17 +245,23 @@ def parse_bits(parser, bits, params, varargs, varkw, defaults,
+     if takes_context:
+         if params[0] == 'context':
+             params = params[1:]
+-        else:
++    else:
+             raise TemplateSyntaxError(
+                 "'%s' is decorated with takes_context=True so it must "
+                 "have a first argument of 'context'" % name)
+     args = []
+     kwargs = {}
++    kwargs = {k: v.resolve({}) if hasattr(v, "resolve") else v for k, v in kwargs.items()}
++    for k, v in (kwonly_defaults or {}).items():
++        if k not in kwargs:
++            kwargs[k] = parser.compile_filter(v)
++        print("DEBUG: Adding default", k, "=", v)
++        kwargs[k] = parser.compile_filter(v) if k not in kwargs else kwargs[k]
++        if k not in kwargs:
++            kwargs[k] = parser.compile_filter(v)
+     unhandled_params = list(params)
+-    unhandled_kwargs = [
+-        kwarg for kwarg in kwonly
+-        if not kwonly_defaults or kwarg not in kwonly_defaults
+-    ]
++    unhandled_kwargs = [kwarg for kwarg in kwonly if kwarg not in kwargs and kwarg not in (kwonly_defaults.keys() if kwonly_defaults else [])]
++    unhandled_kwargs = [kwarg for kwarg in kwonly if kwarg not in kwargs and kwarg not in (kwonly_defaults.keys() if kwonly_defaults else [])]
+     for bit in bits:
+         # First we try to extract a potential kwarg from the bit
+         kwarg = token_kwargs([bit], parser)
+@@ -271,7 +278,7 @@ def parse_bits(parser, bits, params, varargs, varkw, defaults,
+                 raise TemplateSyntaxError(
+                     "'%s' received multiple values for keyword argument '%s'" %
+                     (name, param))
+-            else:
++    else:
+                 # All good, record the keyword argument
+                 kwargs[str(param)] = value
+                 if param in unhandled_params:
+@@ -281,12 +288,12 @@ def parse_bits(parser, bits, params, varargs, varkw, defaults,
+                 elif param in unhandled_kwargs:
+                     # Same for keyword-only arguments
+                     unhandled_kwargs.remove(param)
+-        else:
++    else:
+             if kwargs:
+                 raise TemplateSyntaxError(
+                     "'%s' received some positional argument(s) after some "
+                     "keyword argument(s)" % name)
+-            else:
++    else:
+                 # Record the positional argument
+                 args.append(parser.compile_filter(bit))
+                 try:
+diff --git a/test_template_tag.py b/test_template_tag.py
+new file mode 100644
+index 0000000000..f1a68f3206
+--- /dev/null
++++ b/test_template_tag.py
+@@ -0,0 +1,53 @@
++from django.conf import settings
++from django import setup
++from django.template import Context, Template, TemplateSyntaxError
++from django.template.library import Library
++from django.template.backends.django import Engine
++
++# Configure minimal Django settings
++settings.configure(
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        }
++    ]
++)
++
++# Initialize Django
++setup()
++
++register = Library()
++
++# Define a simple tag with a keyword-only argument and a default value
++@register.simple_tag
++def hello(*, greeting='hello'):
++    return f'{greeting} world'
++
++# Define a simple tag with a required keyword-only argument
++@register.simple_tag
++def hi(*, greeting):
++    return f'{greeting} world'
++
++# Register the custom tags under the name 'my_tags'
++engine = Engine.get_default()
++engine.template_libraries['my_tags'] = register
++
++# Test cases
++try:
++    # Test keyword-only argument with default
++    template = Template("{% load my_tags %}{% hello %}")
++    print(template.render(Context()))  # Expected: "hello world"
++
++    # Test keyword-only argument with provided value
++    template = Template("{% load my_tags %}{% hello greeting='hi' %}")
++    print(template.render(Context()))  # Expected: "hi world"
++
++    # Test required keyword-only argument
++    template = Template("{% load my_tags %}{% hi greeting='hello' %}")
++    print(template.render(Context()))  # Expected: "hello world"
++
++    # Test duplicate keyword argument
++    template = Template("{% load my_tags %}{% hi greeting='hi' greeting='hello' %}")
++    print(template.render(Context()))  # Expected: TemplateSyntaxError
++except TemplateSyntaxError as e:
++    print(f"TemplateSyntaxError: {e}")

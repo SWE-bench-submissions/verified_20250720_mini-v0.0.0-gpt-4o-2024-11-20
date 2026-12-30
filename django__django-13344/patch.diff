@@ -1,0 +1,58 @@
+diff --git a/django/core/handlers/base.py b/django/core/handlers/base.py
+index 169df6b3cf..343ecc4fbe 100644
+--- a/django/core/handlers/base.py
++++ b/django/core/handlers/base.py
+@@ -93,6 +93,7 @@ class BaseHandler:
+         # We only assign to this when initialization is complete as it is used
+         # as a flag for initialization being complete.
+         self._middleware_chain = handler
++        handler = async_to_sync(handler) if asyncio.iscoroutinefunction(handler) else handler
+ 
+     def adapt_method_mode(
+         self, is_async, method, method_is_async=None, debug=False, name=None,
+diff --git a/test_middleware.py b/test_middleware.py
+new file mode 100644
+index 0000000000..997f0faaac
+--- /dev/null
++++ b/test_middleware.py
+@@ -0,0 +1,40 @@
++import traceback
++traceback.print_stack()
++import os
++import asyncio
++import traceback
++from django.conf import settings
++
++# Reset settings and configure them
++if not settings.configured:
++    settings._wrapped = None
++    settings.configure(
++        MIDDLEWARE=["test_middleware.DummyMiddleware"],
++        ROOT_URLCONF=__name__,
++    )
++    traceback.print_stack()
++
++# Dummy middleware to test process_response
++class DummyMiddleware:
++    def __init__(self, get_response):
++        self.get_response = get_response
++
++    def __call__(self, request):
++        response = self.get_response(request)
++        return response
++
++    def process_response(self, request, response):
++        print(f"Request type: {type(request)}, Response type: {type(response)}")
++        return response
++
++# Test ASGIHandler
++async def app(scope, receive, send):
++    from django.core.handlers.asgi import ASGIHandler
++    handler = ASGIHandler()
++    response = await handler(scope, receive, send)
++    print(f"Final response type: {type(response)}")
++
++# Run the test
++if __name__ == "__main__":
++    loop = asyncio.get_event_loop()
++    loop.run_until_complete(app({}, None, None))

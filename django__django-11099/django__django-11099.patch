@@ -1,0 +1,52 @@
+diff --git a/django/forms/boundfield.py b/django/forms/boundfield.py
+index 2ff8b0ee26..6ffa1b4de1 100644
+--- a/django/forms/boundfield.py
++++ b/django/forms/boundfield.py
+@@ -223,7 +223,7 @@ class BoundField:
+         """
+         widget = self.field.widget
+         id_ = widget.attrs.get('id') or self.auto_id
+-        return widget.id_for_label(id_)
++        return self.data["attrs"]["id"] if "id" in self.data["attrs"] else "id_%s_%s" % (self.data["name"], self.data["index"])
+ 
+     @cached_property
+     def initial(self):
+@@ -277,7 +277,7 @@ class BoundWidget:
+ 
+     @property
+     def id_for_label(self):
+-        return 'id_%s_%s' % (self.data['name'], self.data['index'])
++        return self.data["attrs"]["id"] if "id" in self.data["attrs"] else "id_%s_%s" % (self.data["name"], self.data["index"])
+ 
+     @property
+     def choice_label(self):
+diff --git a/test_boundwidget.py b/test_boundwidget.py
+new file mode 100644
+index 0000000000..9b948cf58d
+--- /dev/null
++++ b/test_boundwidget.py
+@@ -0,0 +1,24 @@
++import django
++from django.conf import settings
++from django.forms import Form, CheckboxSelectMultiple, ChoiceField
++
++# Configure minimal Django settings
++settings.configure(
++    USE_I18N=False,
++    USE_L10N=False,
++    USE_TZ=False,
++    INSTALLED_APPS=[],
++)
++
++# Initialize Django
++django.setup()
++
++class TestForm(Form):
++    choices = ChoiceField(
++        widget=CheckboxSelectMultiple(attrs={'id': 'custom_id'}),
++        choices=[('1', 'Option 1'), ('2', 'Option 2')],
++    )
++
++form = TestForm()
++for widget in form['choices'].subwidgets:
++    print(widget.id_for_label)

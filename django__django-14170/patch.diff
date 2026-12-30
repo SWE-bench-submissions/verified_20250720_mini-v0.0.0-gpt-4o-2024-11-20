@@ -1,0 +1,213 @@
+diff --git a/django/db/models/functions/datetime.py b/django/db/models/functions/datetime.py
+index 90e6f41be0..8f9847fe87 100644
+--- a/django/db/models/functions/datetime.py
++++ b/django/db/models/functions/datetime.py
+@@ -5,9 +5,6 @@ from django.db.models.expressions import Func
+ from django.db.models.fields import (
+     DateField, DateTimeField, DurationField, Field, IntegerField, TimeField,
+ )
+-from django.db.models.lookups import (
+-    Transform, YearExact, YearGt, YearGte, YearLt, YearLte,
+-)
+ from django.utils import timezone
+ 
+ 
+@@ -28,7 +25,8 @@ class TimezoneMixin:
+         return tzname
+ 
+ 
+-class Extract(TimezoneMixin, Transform):
++class Transform: pass
++class Extract(TimezoneMixin):
+     lookup_name = None
+     output_field = IntegerField()
+ 
+@@ -86,10 +84,14 @@ class Extract(TimezoneMixin, Transform):
+         return copy
+ 
+ 
++    from django.db.models.lookups import Transform
++class ExtractYear(Extract, Transform):
+ class ExtractYear(Extract):
+     lookup_name = 'year'
+ 
+ 
++    from django.db.models.lookups import Transform
++class ExtractIsoYear(Extract, Transform):
+ class ExtractIsoYear(Extract):
+     """Return the ISO-8601 week-numbering year."""
+     lookup_name = 'iso_year'
+@@ -182,7 +184,7 @@ class Now(Func):
+         return self.as_sql(compiler, connection, template='STATEMENT_TIMESTAMP()', **extra_context)
+ 
+ 
+-class TruncBase(TimezoneMixin, Transform):
++class TruncBase(TimezoneMixin):
+     kind = None
+     tzinfo = None
+ 
+diff --git a/django/db/models/lookups.py b/django/db/models/lookups.py
+index 916478d075..5d0922a957 100644
+--- a/django/db/models/lookups.py
++++ b/django/db/models/lookups.py
+@@ -1,3 +1,4 @@
++from django.db.models.functions.datetime import ExtractIsoYear
+ import itertools
+ import math
+ from copy import copy
+@@ -115,6 +116,8 @@ class Lookup:
+         return cols
+ 
+     def as_sql(self, compiler, connection):
++        if getattr(self.lhs, 'lookup_name', None) == 'iso_year':
++            return super().as_sql(compiler, connection)
+         raise NotImplementedError
+ 
+     def as_oracle(self, compiler, connection):
+@@ -188,6 +191,8 @@ class BuiltinLookup(Lookup):
+         return lhs_sql, list(params)
+ 
+     def as_sql(self, compiler, connection):
++        if getattr(self.lhs, 'lookup_name', None) == 'iso_year':
++            return super().as_sql(compiler, connection)
+         lhs_sql, params = self.process_lhs(compiler, connection)
+         rhs_sql, rhs_params = self.process_rhs(compiler, connection)
+         params.extend(rhs_params)
+@@ -299,6 +304,8 @@ class Exact(FieldGetDbPrepValueMixin, BuiltinLookup):
+         return super().process_rhs(compiler, connection)
+ 
+     def as_sql(self, compiler, connection):
++        if getattr(self.lhs, 'lookup_name', None) == 'iso_year':
++            return super().as_sql(compiler, connection)
+         # Avoid comparison against direct rhs if lhs is a boolean value. That
+         # turns "boolfield__exact=True" into "WHERE boolean_field" instead of
+         # "WHERE boolean_field = True" when allowed.
+@@ -404,6 +411,8 @@ class In(FieldGetDbPrepValueIterableMixin, BuiltinLookup):
+         return 'IN %s' % rhs
+ 
+     def as_sql(self, compiler, connection):
++        if getattr(self.lhs, 'lookup_name', None) == 'iso_year':
++            return super().as_sql(compiler, connection)
+         max_in_list_size = connection.ops.max_in_list_size()
+         if self.rhs_is_direct_value() and max_in_list_size and len(self.rhs) > max_in_list_size:
+             return self.split_parameter_list_as_sql(compiler, connection)
+@@ -505,6 +514,8 @@ class IsNull(BuiltinLookup):
+     prepare_rhs = False
+ 
+     def as_sql(self, compiler, connection):
++        if getattr(self.lhs, 'lookup_name', None) == 'iso_year':
++            return super().as_sql(compiler, connection)
+         if not isinstance(self.rhs, bool):
+             raise ValueError(
+                 'The QuerySet value for an isnull lookup must be True or '
+@@ -523,6 +534,8 @@ class Regex(BuiltinLookup):
+     prepare_rhs = False
+ 
+     def as_sql(self, compiler, connection):
++        if getattr(self.lhs, 'lookup_name', None) == 'iso_year':
++            return super().as_sql(compiler, connection)
+         if self.lookup_name in connection.operators:
+             return super().as_sql(compiler, connection)
+         else:
+@@ -547,6 +560,8 @@ class YearLookup(Lookup):
+         return bounds
+ 
+     def as_sql(self, compiler, connection):
++        if getattr(self.lhs, 'lookup_name', None) == 'iso_year':
++            return super().as_sql(compiler, connection)
+         # Avoid the extract operation if the rhs is a direct value to allow
+         # indexes to be used.
+         if self.rhs_is_direct_value():
+diff --git a/test_iso_year_fix.py b/test_iso_year_fix.py
+new file mode 100644
+index 0000000000..d9412be431
+--- /dev/null
++++ b/test_iso_year_fix.py
+@@ -0,0 +1,24 @@
++import django
++django.setup()
++from django.conf import settings
++settings.DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
++from django.conf import settings
++settings.INSTALLED_APPS += ['tests.db_functions']
++from django.db import connection
++from django.db.models import Func, F
++from django.db.models.functions import ExtractIsoYear
++from django.test.utils import override_settings
++from tests.db_functions.models import DTModel  # Replace with the actual app and model name
++
++# Test case to verify the fix for __iso_year lookup
++@override_settings(USE_TZ=False)
++def test_iso_year_lookup():
++    qs = DTModel.objects.annotate(extracted=ExtractIsoYear('start_date')).only('id')
++    print("Annotation Query:", qs.query)
++    filter_query = qs.filter(extracted=2020)
++    print("Filter Query with Annotation:", filter_query.query)
++    iso_year_query = DTModel.objects.filter(start_date__iso_year=2020).only('id')
++    print("Filter Query with __iso_year:", iso_year_query.query)
++
++if __name__ == "__main__":
++    test_iso_year_lookup()
+diff --git a/tests/db_functions/models.py b/tests/db_functions/models.py
+index 97584326aa..b0865ee6dc 100644
+--- a/tests/db_functions/models.py
++++ b/tests/db_functions/models.py
+@@ -5,6 +5,8 @@ from django.db import models
+ 
+ 
+ class Author(models.Model):
++    class Meta:
++        app_label = 'db_functions'
+     name = models.CharField(max_length=50)
+     alias = models.CharField(max_length=50, null=True, blank=True)
+     goes_by = models.CharField(max_length=50, null=True, blank=True)
+@@ -12,6 +14,8 @@ class Author(models.Model):
+ 
+ 
+ class Article(models.Model):
++    class Meta:
++        app_label = 'db_functions'
+     authors = models.ManyToManyField(Author, related_name='articles')
+     title = models.CharField(max_length=50)
+     summary = models.CharField(max_length=200, null=True, blank=True)
+@@ -23,6 +27,8 @@ class Article(models.Model):
+ 
+ 
+ class Fan(models.Model):
++    class Meta:
++        app_label = 'db_functions'
+     name = models.CharField(max_length=50)
+     age = models.PositiveSmallIntegerField(default=30)
+     author = models.ForeignKey(Author, models.CASCADE, related_name='fans')
+@@ -30,6 +36,8 @@ class Fan(models.Model):
+ 
+ 
+ class DTModel(models.Model):
++    class Meta:
++        app_label = 'db_functions'
+     name = models.CharField(max_length=32)
+     start_datetime = models.DateTimeField(null=True, blank=True)
+     end_datetime = models.DateTimeField(null=True, blank=True)
+@@ -41,16 +49,22 @@ class DTModel(models.Model):
+ 
+ 
+ class DecimalModel(models.Model):
++    class Meta:
++        app_label = 'db_functions'
+     n1 = models.DecimalField(decimal_places=2, max_digits=6)
+     n2 = models.DecimalField(decimal_places=2, max_digits=6)
+ 
+ 
+ class IntegerModel(models.Model):
++    class Meta:
++        app_label = 'db_functions'
+     big = models.BigIntegerField(null=True, blank=True)
+     normal = models.IntegerField(null=True, blank=True)
+     small = models.SmallIntegerField(null=True, blank=True)
+ 
+ 
+ class FloatModel(models.Model):
++    class Meta:
++        app_label = 'db_functions'
+     f1 = models.FloatField(null=True, blank=True)
+     f2 = models.FloatField(null=True, blank=True)

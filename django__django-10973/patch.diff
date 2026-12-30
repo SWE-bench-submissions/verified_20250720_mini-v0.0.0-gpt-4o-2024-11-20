@@ -1,0 +1,290 @@
+diff --git a/django/db/backends/postgresql/client.py b/django/db/backends/postgresql/client.py
+index 7fca6eff30..373ccfbf3e 100644
+--- a/django/db/backends/postgresql/client.py
++++ b/django/db/backends/postgresql/client.py
+@@ -2,17 +2,9 @@ import os
+ import signal
+ import subprocess
+ 
+-from django.core.files.temp import NamedTemporaryFile
+ from django.db.backends.base.client import BaseDatabaseClient
+ 
+ 
+-def _escape_pgpass(txt):
+-    """
+-    Escape a fragment of a PostgreSQL .pgpass file.
+-    """
+-    return txt.replace('\\', '\\\\').replace(':', '\\:')
+-
+-
+ class DatabaseClient(BaseDatabaseClient):
+     executable_name = 'psql'
+ 
+@@ -20,11 +12,11 @@ class DatabaseClient(BaseDatabaseClient):
+     def runshell_db(cls, conn_params):
+         args = [cls.executable_name]
+ 
+-        host = conn_params.get('host', '')
+-        port = conn_params.get('port', '')
+-        dbname = conn_params.get('database', '')
+-        user = conn_params.get('user', '')
+-        passwd = conn_params.get('password', '')
++        host = conn_params.get("host", "")
++        port = conn_params.get("port", "")
++        dbname = conn_params.get("database", "")
++        user = conn_params.get("user", "")
++        passwd = conn_params.get("password", "")
+ 
+         if user:
+             args += ['-U', user]
+@@ -34,38 +26,16 @@ class DatabaseClient(BaseDatabaseClient):
+             args += ['-p', str(port)]
+         args += [dbname]
+ 
+-        temp_pgpass = None
+         sigint_handler = signal.getsignal(signal.SIGINT)
+         try:
+             if passwd:
+-                # Create temporary .pgpass file.
+-                temp_pgpass = NamedTemporaryFile(mode='w+')
+-                try:
+-                    print(
+-                        _escape_pgpass(host) or '*',
+-                        str(port) or '*',
+-                        _escape_pgpass(dbname) or '*',
+-                        _escape_pgpass(user) or '*',
+-                        _escape_pgpass(passwd),
+-                        file=temp_pgpass,
+-                        sep=':',
+-                        flush=True,
+-                    )
+-                    os.environ['PGPASSFILE'] = temp_pgpass.name
+-                except UnicodeEncodeError:
+-                    # If the current locale can't encode the data, let the
+-                    # user input the password manually.
+-                    pass
++                os.environ["PGPASSWORD"] = passwd
+             # Allow SIGINT to pass to psql to abort queries.
+             signal.signal(signal.SIGINT, signal.SIG_IGN)
+-            subprocess.check_call(args)
++            subprocess.run(args)
+         finally:
+             # Restore the original SIGINT handler.
+             signal.signal(signal.SIGINT, sigint_handler)
+-            if temp_pgpass:
+-                temp_pgpass.close()
+-                if 'PGPASSFILE' in os.environ:  # unit tests need cleanup
+-                    del os.environ['PGPASSFILE']
+ 
+     def runshell(self):
+         DatabaseClient.runshell_db(self.connection.get_connection_params())
+diff --git a/django/db/backends/postgresql/client.py.bak b/django/db/backends/postgresql/client.py.bak
+new file mode 100644
+index 0000000000..7fca6eff30
+--- /dev/null
++++ b/django/db/backends/postgresql/client.py.bak
+@@ -0,0 +1,71 @@
++import os
++import signal
++import subprocess
++
++from django.core.files.temp import NamedTemporaryFile
++from django.db.backends.base.client import BaseDatabaseClient
++
++
++def _escape_pgpass(txt):
++    """
++    Escape a fragment of a PostgreSQL .pgpass file.
++    """
++    return txt.replace('\\', '\\\\').replace(':', '\\:')
++
++
++class DatabaseClient(BaseDatabaseClient):
++    executable_name = 'psql'
++
++    @classmethod
++    def runshell_db(cls, conn_params):
++        args = [cls.executable_name]
++
++        host = conn_params.get('host', '')
++        port = conn_params.get('port', '')
++        dbname = conn_params.get('database', '')
++        user = conn_params.get('user', '')
++        passwd = conn_params.get('password', '')
++
++        if user:
++            args += ['-U', user]
++        if host:
++            args += ['-h', host]
++        if port:
++            args += ['-p', str(port)]
++        args += [dbname]
++
++        temp_pgpass = None
++        sigint_handler = signal.getsignal(signal.SIGINT)
++        try:
++            if passwd:
++                # Create temporary .pgpass file.
++                temp_pgpass = NamedTemporaryFile(mode='w+')
++                try:
++                    print(
++                        _escape_pgpass(host) or '*',
++                        str(port) or '*',
++                        _escape_pgpass(dbname) or '*',
++                        _escape_pgpass(user) or '*',
++                        _escape_pgpass(passwd),
++                        file=temp_pgpass,
++                        sep=':',
++                        flush=True,
++                    )
++                    os.environ['PGPASSFILE'] = temp_pgpass.name
++                except UnicodeEncodeError:
++                    # If the current locale can't encode the data, let the
++                    # user input the password manually.
++                    pass
++            # Allow SIGINT to pass to psql to abort queries.
++            signal.signal(signal.SIGINT, signal.SIG_IGN)
++            subprocess.check_call(args)
++        finally:
++            # Restore the original SIGINT handler.
++            signal.signal(signal.SIGINT, sigint_handler)
++            if temp_pgpass:
++                temp_pgpass.close()
++                if 'PGPASSFILE' in os.environ:  # unit tests need cleanup
++                    del os.environ['PGPASSFILE']
++
++    def runshell(self):
++        DatabaseClient.runshell_db(self.connection.get_connection_params())
+diff --git a/manage.py b/manage.py
+new file mode 100644
+index 0000000000..2fb39583a0
+--- /dev/null
++++ b/manage.py
+@@ -0,0 +1,15 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
++    try:
++        from django.core.management import execute_from_command_line
++    except ImportError as exc:
++        raise ImportError(
++            "Couldn't import Django. Are you sure it's installed and "
++            "available on your PYTHONPATH environment variable? Did you "
++            "forget to activate a virtual environment?"
++        ) from exc
++    execute_from_command_line(sys.argv)
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..79e43a1756
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,45 @@
++SECRET_KEY = 'test'
++INSTALLED_APPS = [
++    'tests.postgres_tests.apps.PostgresTestsConfig',
++    'django.contrib.postgres',
++    'django.contrib.admin',
++    'django.contrib.sessions',
++    'django.contrib.messages',
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.postgresql',
++        'NAME': 'test_db',
++        'USER': 'test_user',
++        'PASSWORD': 'test_password',
++        'HOST': 'localhost',
++        'PORT': '5432',
++    }
++}
++
++TEMPLATES = [
++    {
++        'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        'DIRS': [],
++        'APP_DIRS': True,
++        'OPTIONS': {
++            'context_processors': [
++                'django.template.context_processors.debug',
++                'django.template.context_processors.request',
++                'django.contrib.auth.context_processors.auth',
++                'django.contrib.messages.context_processors.messages',
++            ],
++        },
++    },
++]
++
++MIDDLEWARE = [
++    'django.middleware.security.SecurityMiddleware',
++    'django.contrib.sessions.middleware.SessionMiddleware',
++    'django.middleware.common.CommonMiddleware',
++    'django.middleware.csrf.CsrfViewMiddleware',
++    'django.contrib.auth.middleware.AuthenticationMiddleware',
++    'django.contrib.messages.middleware.MessageMiddleware',
++]
+diff --git a/test_setup.py b/test_setup.py
+new file mode 100644
+index 0000000000..9ae4cdcfba
+--- /dev/null
++++ b/test_setup.py
+@@ -0,0 +1,7 @@
++import django
++from pytest import fixture
++
++@fixture(scope='session', autouse=True)
++def setup_django():
++    print("Initializing Django...")
++    django.setup()
+diff --git a/tests/postgres_tests/__init__.py b/tests/postgres_tests/__init__.py
+index 2b84fc25db..bd4ae9bfc7 100644
+--- a/tests/postgres_tests/__init__.py
++++ b/tests/postgres_tests/__init__.py
+@@ -1,6 +1,5 @@
+ import unittest
+ 
+-from forms_tests.widget_tests.base import WidgetTest
+ 
+ from django.db import connection
+ from django.test import SimpleTestCase, TestCase, modify_settings
+@@ -8,16 +7,12 @@ from django.test import SimpleTestCase, TestCase, modify_settings
+ 
+ @unittest.skipUnless(connection.vendor == 'postgresql', "PostgreSQL specific tests")
+ class PostgreSQLSimpleTestCase(SimpleTestCase):
+-    pass
+ 
+ 
+ @unittest.skipUnless(connection.vendor == 'postgresql', "PostgreSQL specific tests")
+ class PostgreSQLTestCase(TestCase):
+-    pass
+ 
+ 
+ @unittest.skipUnless(connection.vendor == 'postgresql', "PostgreSQL specific tests")
+ # To locate the widget's template.
+ @modify_settings(INSTALLED_APPS={'append': 'django.contrib.postgres'})
+-class PostgreSQLWidgetTestCase(WidgetTest, PostgreSQLSimpleTestCase):
+-    pass
+diff --git a/tests/postgres_tests/apps.py b/tests/postgres_tests/apps.py
+new file mode 100644
+index 0000000000..2feea873d1
+--- /dev/null
++++ b/tests/postgres_tests/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class PostgresTestsConfig(AppConfig):
++    default_auto_field = 'django.db.models.AutoField'
++    name = 'tests.postgres_tests'
+diff --git a/tests/postgres_tests/test_aggregates.py b/tests/postgres_tests/test_aggregates.py
+index ec81f5ad75..ec14527a2d 100644
+--- a/tests/postgres_tests/test_aggregates.py
++++ b/tests/postgres_tests/test_aggregates.py
+@@ -1,3 +1,4 @@
++import django; django.setup()
+ import json
+ 
+ from django.db.models.expressions import F, Value

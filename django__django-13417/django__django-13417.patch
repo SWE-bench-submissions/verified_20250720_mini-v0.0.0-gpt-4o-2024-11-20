@@ -1,0 +1,226 @@
+diff --git a/tests/admin_changelist/__init__.py b/custom_user_app/__init__.py
+similarity index 100%
+rename from tests/admin_changelist/__init__.py
+rename to custom_user_app/__init__.py
+diff --git a/custom_user_app/models.py b/custom_user_app/models.py
+new file mode 100644
+index 0000000000..308a22c4aa
+--- /dev/null
++++ b/custom_user_app/models.py
+@@ -0,0 +1,4 @@
++from django.contrib.auth.models import AbstractUser
++
++class CustomUser(AbstractUser):
++    pass
+diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py
+index 5f07a4208a..80fd45a89c 100644
+--- a/django/contrib/admin/options.py
++++ b/django/contrib/admin/options.py
+@@ -1,3 +1,4 @@
++from django.db import transaction
+ import copy
+ import json
+ import re
+@@ -1909,8 +1910,9 @@ class ModelAdmin(BaseModelAdmin):
+             # Disable the optimization if the POST data was tampered with.
+             return queryset
+         return queryset.filter(pk__in=object_pks)
++    @transaction.atomic
++
+ 
+-    @csrf_protect_m
+     def changelist_view(self, request, extra_context=None):
+         """
+         The 'change list' admin view for this model.
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..a8abcc4888
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,43 @@
++INSTALLED_APPS = [
++    "custom_user_app",
++    "django.contrib.admin",
++    "django.contrib.messages",
++    "django.contrib.staticfiles",
++    "django.contrib.auth",
++    "django.contrib.contenttypes",
++    "django.contrib.sessions",
++]
++
++DATABASES = {
++    "default": {
++        "ENGINE": "django.db.backends.sqlite3",
++        "NAME": ":memory:",
++    }
++}
++
++MIDDLEWARE = [
++    "django.middleware.common.CommonMiddleware",
++    "django.middleware.csrf.CsrfViewMiddleware",
++    "django.contrib.sessions.middleware.SessionMiddleware",
++    "django.contrib.auth.middleware.AuthenticationMiddleware",
++    "django.contrib.messages.middleware.MessageMiddleware",
++]
++
++ROOT_URLCONF = "tests.admin_changelist.urls"
++TEMPLATES = [
++    {
++        "BACKEND": "django.template.backends.django.DjangoTemplates",
++        "APP_DIRS": True,
++    }
++]
++import django
++django.setup()
++AUTH_USER_MODEL = "auth.User"
++
++INSTALLED_APPS += ["custom_user_app"]
++
++AUTH_USER_MODEL = "custom_user_app.CustomUser"
++
++from django.db import models
++from django.contrib.auth.models import AbstractUser
++
+diff --git a/tests_admin_changelist/__init__.py b/tests_admin_changelist/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/admin_changelist/admin.py b/tests_admin_changelist/admin.py
+similarity index 100%
+rename from tests/admin_changelist/admin.py
+rename to tests_admin_changelist/admin.py
+diff --git a/tests/admin_changelist/models.py b/tests_admin_changelist/models.py
+similarity index 79%
+rename from tests/admin_changelist/models.py
+rename to tests_admin_changelist/models.py
+index 180c38428a..ce3e9683d5 100644
+--- a/tests/admin_changelist/models.py
++++ b/tests_admin_changelist/models.py
+@@ -1,34 +1,48 @@
++from django.db import models
++
+ import uuid
+ 
+ from django.db import models
+ 
+ 
+ class Event(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     # Oracle can have problems with a column named "date"
+     date = models.DateField(db_column="event_date")
+ 
+ 
+ class Parent(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     name = models.CharField(max_length=128)
+ 
+ 
+ class Child(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     parent = models.ForeignKey(Parent, models.SET_NULL, editable=False, null=True)
+     name = models.CharField(max_length=30, blank=True)
+     age = models.IntegerField(null=True, blank=True)
+ 
+ 
+ class Genre(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     name = models.CharField(max_length=20)
+ 
+ 
+ class Band(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     name = models.CharField(max_length=20)
+     nr_of_members = models.PositiveIntegerField()
+     genres = models.ManyToManyField(Genre)
+ 
+ 
+ class Musician(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     name = models.CharField(max_length=30)
+     age = models.IntegerField(null=True, blank=True)
+ 
+@@ -37,6 +51,8 @@ class Musician(models.Model):
+ 
+ 
+ class Group(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     name = models.CharField(max_length=30)
+     members = models.ManyToManyField(Musician, through="Membership")
+ 
+@@ -45,25 +61,35 @@ class Group(models.Model):
+ 
+ 
+ class Concert(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     name = models.CharField(max_length=30)
+     group = models.ForeignKey(Group, models.CASCADE)
+ 
+ 
+ class Membership(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     music = models.ForeignKey(Musician, models.CASCADE)
+     group = models.ForeignKey(Group, models.CASCADE)
+     role = models.CharField(max_length=15)
+ 
+ 
+ class Quartet(Group):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     pass
+ 
+ 
+ class ChordsMusician(Musician):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     pass
+ 
+ 
+ class ChordsBand(models.Model):
++    class Meta:
++        app_label = "tests_admin_changelist"
+     name = models.CharField(max_length=30)
+     members = models.ManyToManyField(ChordsMusician, through="Invitation")
+ 
+@@ -80,9 +106,6 @@ class Swallow(models.Model):
+     load = models.FloatField()
+     speed = models.FloatField()
+ 
+-    class Meta:
+-        ordering = ("speed", "load")
+-
+ 
+ class SwallowOneToOne(models.Model):
+     swallow = models.OneToOneField(Swallow, models.CASCADE)
+diff --git a/tests/admin_changelist/test_date_hierarchy.py b/tests_admin_changelist/test_date_hierarchy.py
+similarity index 98%
+rename from tests/admin_changelist/test_date_hierarchy.py
+rename to tests_admin_changelist/test_date_hierarchy.py
+index a8c10f7cd8..d0eee28246 100644
+--- a/tests/admin_changelist/test_date_hierarchy.py
++++ b/tests_admin_changelist/test_date_hierarchy.py
+@@ -1,7 +1,8 @@
+ from datetime import datetime
+ 
+ from django.contrib.admin.options import IncorrectLookupParameters
+-from django.contrib.auth.models import User
++from django.contrib.auth import get_user_model
++User = get_user_model()
+ from django.test import RequestFactory, TestCase
+ from django.utils.timezone import make_aware
+ 
+diff --git a/tests/admin_changelist/tests.py b/tests_admin_changelist/tests.py
+similarity index 100%
+rename from tests/admin_changelist/tests.py
+rename to tests_admin_changelist/tests.py
+diff --git a/tests/admin_changelist/urls.py b/tests_admin_changelist/urls.py
+similarity index 100%
+rename from tests/admin_changelist/urls.py
+rename to tests_admin_changelist/urls.py

@@ -1,0 +1,78 @@
+diff --git a/astropy/io/fits/header.py b/astropy/io/fits/header.py
+index ad07e6d52d..5839f93be6 100644
+--- a/astropy/io/fits/header.py
++++ b/astropy/io/fits/header.py
+@@ -329,6 +329,8 @@ class Header:
+     @classmethod
+     def fromstring(cls, data, sep=''):
+         """
++        if isinstance(data, bytes):
++            data = data.decode("ascii")
+         Creates an HDU header from a byte string containing the entire header
+         data.
+ 
+@@ -368,32 +370,36 @@ class Header:
+                 try:
+                     end_idx = data.index(sep, idx)
+                 except ValueError:
+-                    end_idx = len(data)
++                    next_image = next_image.decode("ascii")
++                next_image = data[idx:end_idx]
++                image = [i.decode("ascii") if isinstance(i, bytes) else i for i in image]
++                if isinstance(next_image, bytes):
++                        next_image = next_image.decode("ascii")
+ 
+             next_image = data[idx:end_idx]
+             idx = end_idx + len(sep)
+-
+             if image:
++                if image:
++                    image = [i.decode("ascii") if isinstance(i, bytes) else i for i in image]
+                 if next_image[:8] == 'CONTINUE':
+                     image.append(next_image)
+                     continue
+-                cards.append(Card.fromstring(''.join(image)))
+-
+-            if require_full_cardlength:
+-                if next_image == END_CARD:
+-                    image = []
+-                    break
+-            else:
+-                if next_image.split(sep)[0].rstrip() == 'END':
+                     image = []
++                else:
++                    if next_image.split(sep)[0].rstrip() == "END":
++                        image = []
++                        break
+                     break
++                image = [i.decode("ascii") if isinstance(i, bytes) else i for i in image]
+ 
+             image = [next_image]
+ 
+         # Add the last image that was found before the end, if any
+         if image:
+-            cards.append(Card.fromstring(''.join(image)))
+ 
++                if image:
++                    image = [i.decode("ascii") if isinstance(i, bytes) else i for i in image]
++                    cards.append(Card.fromstring("".join(image)))
+         return cls._fromcards(cards)
+ 
+     @classmethod
+diff --git a/test_fromstring.py b/test_fromstring.py
+new file mode 100644
+index 0000000000..a0a85d9ce6
+--- /dev/null
++++ b/test_fromstring.py
+@@ -0,0 +1,11 @@
++from astropy.io.fits.header import Header
++
++# Test with string input
++header_str = "SIMPLE  =                    T / file does conform to FITS standard"
++header = Header.fromstring(header_str)
++print("String input test passed:", header is not None)
++
++# Test with bytes input
++header_bytes = b"SIMPLE  =                    T / file does conform to FITS standard"
++header = Header.fromstring(header_bytes)
++print("Bytes input test passed:", header is not None)

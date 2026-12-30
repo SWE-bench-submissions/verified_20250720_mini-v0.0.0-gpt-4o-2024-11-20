@@ -1,0 +1,46 @@
+diff --git a/django/core/mail/utils.py b/django/core/mail/utils.py
+index d18dfe4667..c8b2837745 100644
+--- a/django/core/mail/utils.py
++++ b/django/core/mail/utils.py
+@@ -12,8 +12,19 @@ class CachedDnsName:
+         return self.get_fqdn()
+ 
+     def get_fqdn(self):
+-        if not hasattr(self, '_fqdn'):
++        if not hasattr(self, "_fqdn"):
+             self._fqdn = socket.getfqdn()
++            try:
++                self._fqdn = self._fqdn.encode("idna").decode("ascii")
++            except UnicodeError:
++            try:
++                self._fqdn = self._fqdn.encode("idna").decode("ascii")
++            except UnicodeError:
++                raise ValueError("Invalid hostname for email")
++                    self._fqdn = self._fqdn.encode("idna").decode("ascii")
++                except UnicodeError:
++                    raise ValueError("Invalid hostname for email")
++            return self._fqdn
+         return self._fqdn
+ 
+ 
+diff --git a/test_email_punycode.py b/test_email_punycode.py
+new file mode 100644
+index 0000000000..073967c02c
+--- /dev/null
++++ b/test_email_punycode.py
+@@ -0,0 +1,15 @@
++from django.conf import settings
++settings.configure(EMAIL_USE_LOCALTIME=False)
++from unittest.mock import patch
++from django.core.mail import EmailMessage
++
++# Mock DNS_NAME with a non-ASCII domain
++with patch("django.core.mail.utils.DNS_NAME", "漢字"):
++    email = EmailMessage('subject', '', 'from@example.com', ['to@example.com'])
++    email.encoding = 'iso-8859-1'
++    try:
++        message = email.message()
++        assert 'xn--' in message['Message-ID'], "Punycode conversion failed"
++        print("Test passed: Punycode conversion successful")
++    except Exception as e:
++        print(f"Test failed: {e}")

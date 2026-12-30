@@ -1,0 +1,34 @@
+diff --git a/django/forms/fields.py b/django/forms/fields.py
+index 03cd8af8d7..18007accab 100644
+--- a/django/forms/fields.py
++++ b/django/forms/fields.py
+@@ -199,6 +199,7 @@ class Field:
+         result = copy.copy(self)
+         memo[id(self)] = result
+         result.widget = copy.deepcopy(self.widget, memo)
++        result.error_messages = copy.deepcopy(self.error_messages, memo)
+         result.validators = self.validators[:]
+         return result
+ 
+diff --git a/test_deepcopy_fix.py b/test_deepcopy_fix.py
+new file mode 100644
+index 0000000000..2aada706ae
+--- /dev/null
++++ b/test_deepcopy_fix.py
+@@ -0,0 +1,16 @@
++import copy
++from django.forms import CharField
++
++# Create a CharField with custom error messages
++field = CharField(error_messages={'required': 'This field is required.'})
++
++# Perform a deepcopy of the field
++field_copy = copy.deepcopy(field)
++
++# Modify the error_messages of the copied field
++field_copy.error_messages['required'] = 'This is a modified message.'
++
++# Check if the original field's error_messages remain unchanged
++assert field.error_messages['required'] == 'This field is required.', "Deepcopy failed: error_messages are shared!"
++
++print("Deepcopy fix works correctly: error_messages are independent.")

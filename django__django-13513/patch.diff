@@ -1,0 +1,46 @@
+diff --git a/django/views/debug.py b/django/views/debug.py
+index 7a89f7bd15..100adf3796 100644
+--- a/django/views/debug.py
++++ b/django/views/debug.py
+@@ -445,7 +445,7 @@ class ExceptionReporter:
+                 context_line = '<source code not available>'
+                 post_context = []
+             frames.append({
+-                'exc_cause': explicit_or_implicit_cause(exc_value),
++                'exc_cause': (exc_value.__cause__ or (None if exc_value.__suppress_context__ else exc_value.__context__)),
+                 'exc_cause_explicit': getattr(exc_value, '__cause__', True),
+                 'tb': tb,
+                 'type': 'django' if module_name.startswith('django.') else 'user',
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..cb6b9646bf
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,27 @@
++import sys
++from django.conf import settings
++from django.views.debug import ExceptionReporter
++
++# Configure minimal Django settings
++settings.configure(
++    DEBUG=True,
++    DEFAULT_EXCEPTION_REPORTER_FILTER='django.views.debug.SafeExceptionReporterFilter',
++)
++
++class TestView:
++    def get(self, request, *args, **kwargs):
++        try:
++            raise RuntimeError('my error')
++        except Exception as exc:
++            raise ValueError('my new error') from None
++
++# Simulate the debug view behavior
++try:
++    view = TestView()
++    view.get(None)
++except Exception as e:
++    tb = sys.exc_info()[2]  # Capture the traceback
++    reporter = ExceptionReporter(None, None, e, tb)
++    frames = reporter.get_traceback_frames()
++    for frame in frames:
++        print(frame.get('exc_cause'))

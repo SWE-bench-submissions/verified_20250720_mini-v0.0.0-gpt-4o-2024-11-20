@@ -1,0 +1,42 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 2428218696..2b28bc548d 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -926,6 +926,8 @@ class Model(metaclass=ModelBase):
+                 # constraints aren't supported by the database, there's the
+                 # unavoidable risk of data corruption.
+                 if obj.pk is None:
++                elif getattr(self, field.attname) is None and obj.pk is not None:
++                    setattr(self, field.attname, obj.pk)
+                     # Remove the object from a related instance cache.
+                     if not field.remote_field.multiple:
+                         field.remote_field.delete_cached_value(obj)
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..8eb9f7a8c2
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,23 @@
++from django.db import models, transaction
++
++# Define models
++class Product(models.Model):
++    sku = models.CharField(primary_key=True, max_length=50)
++
++class Order(models.Model):
++    product = models.ForeignKey(Product, on_delete=models.CASCADE)
++
++# Test the fix
++def test_issue():
++    with transaction.atomic():
++        order = Order()
++        order.product = Product()
++        order.product.sku = "foo"
++        order.product.save()
++        order.save()
++        assert Order.objects.filter(product_id="").exists() == False, "Test failed: product_id should not be empty"
++        assert Order.objects.filter(product=order.product).exists(), "Test failed: Order should exist with the product"
++
++if __name__ == "__main__":
++    test_issue()
++    print("Test passed: The issue is resolved.")

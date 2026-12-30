@@ -1,0 +1,53 @@
+diff --git a/django/core/cache/backends/db.py b/django/core/cache/backends/db.py
+index 33c79c5a14..7eb21711cb 100644
+--- a/django/core/cache/backends/db.py
++++ b/django/core/cache/backends/db.py
+@@ -269,8 +269,7 @@ class DatabaseCache(BaseDatabaseCache):
+                     [cull_num])
+                 cursor.execute("DELETE FROM %s "
+                                "WHERE cache_key < %%s" % table,
+-                               [cursor.fetchone()[0]])
+-
++                               [cursor.fetchone()[0] if cursor.fetchone() is not None]
+     def clear(self):
+         db = router.db_for_write(self.cache_model_class)
+         connection = connections[db]
+diff --git a/test_cull_fix.py b/test_cull_fix.py
+new file mode 100644
+index 0000000000..c5fbd4a522
+--- /dev/null
++++ b/test_cull_fix.py
+@@ -0,0 +1,33 @@
++import os
++from django.conf import settings
++from django.core.cache import caches
++from django.utils.timezone import now
++
++# Minimal Django settings configuration
++os.environ['DJANGO_SETTINGS_MODULE'] = 'test_settings'
++settings.configure(
++    CACHES={
++        'default': {
++            'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
++            'LOCATION': 'my_cache_table',
++        }
++    },
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    }
++)
++
++# Simulate adding entries to the cache
++cache = caches['default']
++for i in range(100):
++    cache.set(f'key_{i}', f'value_{i}', timeout=60)
++
++# Simulate culling process
++try:
++    cache._cache._cull('default', cache._cache.cursor(), now())
++    print("Cull process completed successfully.")
++except Exception as e:
++    print(f"Error during cull process: {e}")

@@ -1,0 +1,60 @@
+diff --git a/django/template/defaultfilters.py b/django/template/defaultfilters.py
+index 1c844580c6..0749e6dffb 100644
+--- a/django/template/defaultfilters.py
++++ b/django/template/defaultfilters.py
+@@ -678,9 +678,25 @@ def add(value, arg):
+         return int(value) + int(arg)
+     except (ValueError, TypeError):
+         try:
++            value = str(value)
++            arg = str(arg)
++            return value + arg
++        except Exception as e:
++            print(f"Exception: {e}")
++            return ""
++            if isinstance(value, Promise):
++                value = str(value)
++            if isinstance(arg, Promise):
++                arg = str(arg)
++            return value + arg
++        except Exception as e:
++            print(f"Exception: {e}")
++            return ""
++            if isinstance(arg, Promise):
++                arg = str(arg)
+             return value + arg
+         except Exception:
+-            return ''
++            return ""
+ 
+ 
+ @register.filter(is_safe=False)
+diff --git a/test_add_filter.py b/test_add_filter.py
+new file mode 100644
+index 0000000000..e76c7cbbe9
+--- /dev/null
++++ b/test_add_filter.py
+@@ -0,0 +1,23 @@
++from django.template.defaultfilters import add
++
++# Mock lazy string class
++class LazyString:
++    def __init__(self, value):
++        self.value = value
++
++    def __str__(self):
++        return self.value
++
++# Test cases
++lazy_string = LazyString("lazy")
++regular_string = "regular"
++integer_value = 5
++
++# Test concatenation of lazy and regular strings
++print(f"Lazy + Regular: {add(lazy_string, regular_string)}")  # Expected: "lazyregular"
++
++# Test addition of integers
++print(f"Integer + Integer: {add(integer_value, 10)}")  # Expected: 15
++
++# Test concatenation of lazy string and integer
++print(f"Lazy + Integer: {add(lazy_string, integer_value)}")  # Expected: "lazy5"

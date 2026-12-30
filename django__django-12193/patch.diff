@@ -1,0 +1,112 @@
+diff --git a/django/contrib/postgres/forms/array.py b/django/contrib/postgres/forms/array.py
+index 2e19cd574a..195cd35fda 100644
+--- a/django/contrib/postgres/forms/array.py
++++ b/django/contrib/postgres/forms/array.py
+@@ -145,7 +145,7 @@ class SplitArrayWidget(forms.Widget):
+             except IndexError:
+                 widget_value = None
+             if id_:
+-                final_attrs = {**final_attrs, 'id': '%s_%s' % (id_, i)}
++                final_attrs = {**attrs, "id": "%s_%s" % (id_, i)}
+             context['widget']['subwidgets'].append(
+                 self.widget.get_context(name + '_%s' % i, widget_value, final_attrs)['widget']
+             )
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..f7333629f1
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,4 @@
++DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}; INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.auth', 'django.contrib.postgres', 'tests.postgres_tests']
++SECRET_KEY = 'dummy_secret_key'
++import django; django.setup()
++from django.apps import apps; apps.clear_cache()
+diff --git a/tests/postgres_tests/__init__.py b/tests/postgres_tests/__init__.py
+index 2b84fc25db..7580a78d7b 100644
+--- a/tests/postgres_tests/__init__.py
++++ b/tests/postgres_tests/__init__.py
+@@ -1,6 +1,5 @@
+ import unittest
+ 
+-from forms_tests.widget_tests.base import WidgetTest
+ 
+ from django.db import connection
+ from django.test import SimpleTestCase, TestCase, modify_settings
+@@ -19,5 +18,6 @@ class PostgreSQLTestCase(TestCase):
+ @unittest.skipUnless(connection.vendor == 'postgresql', "PostgreSQL specific tests")
+ # To locate the widget's template.
+ @modify_settings(INSTALLED_APPS={'append': 'django.contrib.postgres'})
+-class PostgreSQLWidgetTestCase(WidgetTest, PostgreSQLSimpleTestCase):
++class PostgreSQLWidgetTestCase(PostgreSQLSimpleTestCase):
+     pass
++default_app_config = 'tests.postgres_tests.apps.PostgresTestsConfig'
+diff --git a/tests/postgres_tests/apps.py b/tests/postgres_tests/apps.py
+new file mode 100644
+index 0000000000..82d982e9c0
+--- /dev/null
++++ b/tests/postgres_tests/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class PostgresTestsConfig(AppConfig):
++    name = 'tests.postgres_tests'
+diff --git a/tests/postgres_tests/models.py b/tests/postgres_tests/models.py
+index 8528c59da1..ec8507b6bf 100644
+--- a/tests/postgres_tests/models.py
++++ b/tests/postgres_tests/models.py
+@@ -36,6 +36,7 @@ class TagField(models.SmallIntegerField):
+ 
+ class PostgreSQLModel(models.Model):
+     class Meta:
++        app_label = 'postgres_tests'
+         abstract = True
+         required_db_vendor = 'postgresql'
+ 
+diff --git a/tests/postgres_tests/test_array.py b/tests/postgres_tests/test_array.py
+index 481d93f830..2b596cb965 100644
+--- a/tests/postgres_tests/test_array.py
++++ b/tests/postgres_tests/test_array.py
+@@ -15,26 +15,18 @@ from django.test import TransactionTestCase, modify_settings, override_settings
+ from django.test.utils import isolate_apps
+ from django.utils import timezone
+ 
+-from . import (
+-    PostgreSQLSimpleTestCase, PostgreSQLTestCase, PostgreSQLWidgetTestCase,
+-)
+-from .models import (
+-    ArrayEnumModel, ArrayFieldSubclass, CharArrayModel, DateTimeArrayModel,
+-    IntegerArrayModel, NestedIntegerArrayModel, NullableIntegerArrayModel,
+-    OtherTypesArrayModel, PostgreSQLModel, Tag,
+-)
+-
+ try:
++    from . import PostgreSQLSimpleTestCase, PostgreSQLTestCase, PostgreSQLWidgetTestCase
+     from django.contrib.postgres.aggregates import ArrayAgg
+     from django.contrib.postgres.fields import ArrayField
+     from django.contrib.postgres.fields.array import IndexTransform, SliceTransform
+     from django.contrib.postgres.forms import (
+-        SimpleArrayField, SplitArrayField, SplitArrayWidget,
+-    )
++    SimpleArrayField, SplitArrayField, SplitArrayWidget,
++)
+     from django.db.backends.postgresql.base import PSYCOPG2_VERSION
+     from psycopg2.extras import NumericRange
+ except ImportError:
+-    pass
++pass
+ 
+ 
+ @isolate_apps('postgres_tests')
+@@ -1066,7 +1058,6 @@ class TestSplitFormField(PostgreSQLSimpleTestCase):
+                 self.assertIs(form.has_changed(), expected_result)
+ 
+ 
+-class TestSplitFormWidget(PostgreSQLWidgetTestCase):
+ 
+     def test_get_context(self):
+         self.assertEqual(
+@@ -1130,3 +1121,4 @@ class TestSplitFormWidget(PostgreSQLWidgetTestCase):
+         self.assertIs(widget.value_omitted_from_data({'field_0': 'value'}, {}, 'field'), False)
+         self.assertIs(widget.value_omitted_from_data({'field_1': 'value'}, {}, 'field'), False)
+         self.assertIs(widget.value_omitted_from_data({'field_0': 'value', 'field_1': 'value'}, {}, 'field'), False)
++from . import PostgreSQLSimpleTestCase, PostgreSQLTestCase

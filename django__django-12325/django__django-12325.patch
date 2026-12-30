@@ -1,0 +1,40 @@
+diff --git a/django/db/models/picking_models.py b/django/db/models/picking_models.py
+new file mode 100644
+index 0000000000..38a680f7d2
+--- /dev/null
++++ b/django/db/models/picking_models.py
+@@ -0,0 +1,12 @@
++from django.db import models
++
++class Document(models.Model):
++    class Meta:
++        app_label = "picking_app"
++    pass
++
++class Picking(Document):
++    class Meta:
++        app_label = "picking_app"
++    origin = models.OneToOneField(Document, related_name='picking', on_delete=models.PROTECT)
++    document_ptr = models.OneToOneField(Document, on_delete=models.CASCADE, parent_link=True, related_name='+' )
+diff --git a/django/db/models/test_picking.py b/django/db/models/test_picking.py
+new file mode 100644
+index 0000000000..ef74ebe161
+--- /dev/null
++++ b/django/db/models/test_picking.py
+@@ -0,0 +1,16 @@
++import django
++from django.conf import settings
++settings.configure(INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth"])
++django.setup()
++from django.db import models
++from django.db.models.picking_models import Document, Picking
++
++# Test the Picking model to ensure no configuration errors occur
++try:
++    class TestPicking(Picking):
++        class Meta:
++            app_label = "picking_app"
++        pass
++    print("Test passed: No configuration errors.")
++except Exception as e:
++    print(f"Test failed: {e}")

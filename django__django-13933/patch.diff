@@ -1,0 +1,91 @@
+diff --git a/django/forms/models.py b/django/forms/models.py
+index 422bc5d178..a9030583a6 100644
+--- a/django/forms/models.py
++++ b/django/forms/models.py
+@@ -1103,9 +1103,9 @@ class InlineForeignKeyField(Field):
+     given parent instance in an inline.
+     """
+     widget = HiddenInput
+-    default_error_messages = {
+-        'invalid_choice': _('The inline value did not match the parent instance.'),
+-    }
++default_error_messages = {
++    'invalid_choice': _('Select a valid choice. That choice is not one of the available choices. %(value)s is invalid.'),
++}
+ 
+     def __init__(self, parent_instance, *args, pk_field=False, to_field=None, **kwargs):
+         self.parent_instance = parent_instance
+@@ -1131,8 +1131,7 @@ class InlineForeignKeyField(Field):
+         else:
+             orig = self.parent_instance.pk
+         if str(value) != str(orig):
+-            raise ValidationError(self.error_messages['invalid_choice'], code='invalid_choice')
+-        return self.parent_instance
++        'invalid_choice': _('Select a valid choice. That choice is not one of the available choices. %(value)s is invalid.'),
+ 
+     def has_changed(self, initial, data):
+         return False
+@@ -1188,8 +1187,7 @@ class ModelChoiceField(ChoiceField):
+     # This class is a subclass of ChoiceField for purity, but it doesn't
+     # actually use any of ChoiceField's implementation.
+     default_error_messages = {
+-        'invalid_choice': _('Select a valid choice. That choice is not one of'
+-                            ' the available choices.'),
++        'invalid_choice': _('Select a valid choice. That choice is not one of the available choices. %(value)s is invalid.'),
+     }
+     iterator = ModelChoiceIterator
+ 
+@@ -1284,8 +1282,7 @@ class ModelChoiceField(ChoiceField):
+                 value = getattr(value, key)
+             value = self.queryset.get(**{key: value})
+         except (ValueError, TypeError, self.queryset.model.DoesNotExist):
+-            raise ValidationError(self.error_messages['invalid_choice'], code='invalid_choice')
+-        return value
++        'invalid_choice': _('Select a valid choice. That choice is not one of the available choices. %(value)s is invalid.'),
+ 
+     def validate(self, value):
+         return Field.validate(self, value)
+@@ -1304,8 +1301,7 @@ class ModelMultipleChoiceField(ModelChoiceField):
+     hidden_widget = MultipleHiddenInput
+     default_error_messages = {
+         'invalid_list': _('Enter a list of values.'),
+-        'invalid_choice': _('Select a valid choice. %(value)s is not one of the'
+-                            ' available choices.'),
++        'invalid_choice': _('Select a valid choice. That choice is not one of the available choices. %(value)s is invalid.'),
+         'invalid_pk_value': _('“%(pk)s” is not a valid value.')
+     }
+ 
+@@ -1365,8 +1361,7 @@ class ModelMultipleChoiceField(ModelChoiceField):
+         for val in value:
+             if str(val) not in pks:
+                 raise ValidationError(
+-                    self.error_messages['invalid_choice'],
+-                    code='invalid_choice',
++        'invalid_choice': _('Select a valid choice. That choice is not one of the available choices. %(value)s is invalid.'),
+                     params={'value': val},
+                 )
+         return qs
+diff --git a/test_invalid_choice.py b/test_invalid_choice.py
+new file mode 100644
+index 0000000000..17bcb2bfe7
+--- /dev/null
++++ b/test_invalid_choice.py
+@@ -0,0 +1,18 @@
++from django import forms
++from django.core.exceptions import ValidationError
++
++class TestModel:
++    def __init__(self, pk):
++        self.pk = pk
++
++class TestForm(forms.Form):
++    choice = forms.ModelChoiceField(
++        queryset=[TestModel(1), TestModel(2)],
++        to_field_name='pk'
++    )
++
++form = TestForm(data={'choice': 3})
++try:
++    form.is_valid()
++except ValidationError as e:
++    print(e.messages)

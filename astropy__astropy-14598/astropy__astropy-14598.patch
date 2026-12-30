@@ -1,0 +1,158 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 00000000..b5f2de8a
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,8 @@
++import requests
++
++try:
++    requests.get("http://.example.com")
++except requests.exceptions.InvalidURL as e:
++    print(f"InvalidURL exception caught: {e}")
++except Exception as e:
++    print(f"Unexpected exception caught: {e}")
+diff --git a/requests/models.py b/requests/models.py
+index e7d292d5..e04fe07b 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -189,12 +189,12 @@ class RequestHooksMixin(object):
+         """Deregister a previously registered hook.
+         Returns True if the hook existed, False if not.
+         """
+-
+-        try:
+-            self.hooks[event].remove(hook)
+-            return True
+-        except ValueError:
+-            return False
++    
++    try:
++                self.hooks[event].remove(hook)
++                return True
++    except ValueError:
++                return False
+ 
+ 
+ class Request(RequestHooksMixin):
+@@ -347,15 +347,15 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         if self.method is not None:
+             self.method = to_native_string(self.method.upper())
+ 
+-    @staticmethod
+-    def _get_idna_encoded_host(host):
+-        import idna
+-
++@staticmethod
++def _get_idna_encoded_host(host):
++      import idna
++      
+         try:
+-            host = idna.encode(host, uts46=True).decode('utf-8')
+-        except idna.IDNAError:
+-            raise UnicodeError
+-        return host
++                  host = idna.encode(host, uts46=True).decode('utf-8')
++                      except idna.IDNAError:
++      raise InvalidURL("URL has an invalid label.")
++      return host
+ 
+     def prepare_url(self, url, params):
+         """Prepares the given HTTP URL."""
+@@ -380,16 +380,6 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+             return
+ 
+         # Support for unicode domain names and paths.
+-        try:
+-            scheme, auth, host, port, path, query, fragment = parse_url(url)
+-        except LocationParseError as e:
+-            raise InvalidURL(*e.args)
+-
+-        if not scheme:
+-            error = ("Invalid URL {0!r}: No schema supplied. Perhaps you meant http://{0}?")
+-            error = error.format(to_native_string(url, 'utf8'))
+-
+-            raise MissingSchema(error)
+ 
+         if not host:
+             raise InvalidURL("Invalid URL %r: No host supplied" % url)
+@@ -399,7 +389,6 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         # behaviour. For strings containing only ASCII characters, we need to also verify
+         # it doesn't start with a wildcard (*), before allowing the unencoded hostname.
+         if not unicode_is_ascii(host):
+-            try:
+                 host = self._get_idna_encoded_host(host)
+             except UnicodeError:
+                 raise InvalidURL('URL has an invalid label.')
+@@ -469,7 +458,6 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+             # provides this natively, but Python 3 gives a Unicode string.
+             content_type = 'application/json'
+ 
+-            try:
+                 body = complexjson.dumps(json, allow_nan=False)
+             except ValueError as ve:
+                 raise InvalidJSONError(ve, request=self)
+@@ -483,7 +471,6 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         ])
+ 
+         if is_stream:
+-            try:
+                 length = super_len(data)
+             except (TypeError, AttributeError, UnsupportedOperation):
+                 length = None
+@@ -494,7 +481,6 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+                 # Record the current file position before reading.
+                 # This will allow us to rewind a file in the event
+                 # of a redirect.
+-                try:
+                     self._body_position = body.tell()
+                 except (IOError, OSError):
+                     # This differentiates from None, allowing us to catch
+@@ -708,7 +694,6 @@ class Response(object):
+         the status code is between 200 and 400, this will return True. This
+         is **not** a check to see if the response code is ``200 OK``.
+         """
+-        try:
+             self.raise_for_status()
+         except HTTPError:
+             return False
+@@ -756,7 +741,6 @@ class Response(object):
+         def generate():
+             # Special case for urllib3.
+             if hasattr(self.raw, 'stream'):
+-                try:
+                     for chunk in self.raw.stream(chunk_size, decode_content=True):
+                         yield chunk
+                 except ProtocolError as e:
+@@ -867,7 +851,6 @@ class Response(object):
+             encoding = self.apparent_encoding
+ 
+         # Decode unicode from given encoding.
+-        try:
+             content = str(self.content, encoding, errors='replace')
+         except (LookupError, TypeError):
+             # A LookupError is raised if the encoding was not found which could
+@@ -895,7 +878,6 @@ class Response(object):
+             # a best guess).
+             encoding = guess_json_utf(self.content)
+             if encoding is not None:
+-                try:
+                     return complexjson.loads(
+                         self.content.decode(encoding), **kwargs
+                     )
+@@ -906,7 +888,6 @@ class Response(object):
+                     # used.
+                     pass
+ 
+-        try:
+             return complexjson.loads(self.text, **kwargs)
+         except JSONDecodeError as e:
+             # Catch JSON-related errors and raise as requests.JSONDecodeError
+@@ -943,7 +924,6 @@ class Response(object):
+             # choose to localize their reason strings. If the string
+             # isn't utf-8, we fall back to iso-8859-1 for all other
+             # encodings. (See PR #3538)
+-            try:
+                 reason = self.reason.decode('utf-8')
+             except UnicodeDecodeError:
+                 reason = self.reason.decode('iso-8859-1')

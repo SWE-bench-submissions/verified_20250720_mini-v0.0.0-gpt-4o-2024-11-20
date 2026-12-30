@@ -1,0 +1,20 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index d913658291..22b7db9f98 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -59,13 +59,13 @@ class Combinable:
+             output_field = (
+                 fields.DurationField()
+                 if isinstance(other, datetime.timedelta) else
+-                None
++                fields.DurationField() if isinstance(self, F) and isinstance(other, F) else None
+             )
+             other = Value(other, output_field=output_field)
+ 
+         if reversed:
+             return CombinedExpression(other, connector, self)
+-        return CombinedExpression(self, connector, other)
++        return CombinedExpression(self, connector, other, output_field=(fields.DurationField() if isinstance(self, F) and isinstance(other, F) else None))
+ 
+     #############
+     # OPERATORS #

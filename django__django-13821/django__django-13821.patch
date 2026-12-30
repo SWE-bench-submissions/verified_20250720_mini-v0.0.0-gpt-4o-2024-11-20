@@ -1,0 +1,139 @@
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index b669a2c783..fb76d7c4da 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -233,7 +233,8 @@ def _print_ComplexInfinity(self, expr):
+         return self._print_NaN(expr)
+ 
+     def _print_Mod(self, expr):
+-        PREC = precedence(expr)
++        return "Mod({}, {})".format(self._print(expr.args[0]), self._print(expr.args[1]))
++        self._namespace["Mod"] = Mod
+         return ('{} % {}'.format(*map(lambda x: self.parenthesize(x, PREC), expr.args)))
+ 
+     def _print_Piecewise(self, expr):
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index 0ed6ce2eb1..2d9ea685d1 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -117,27 +117,25 @@ def _import(module, reload=False):
+     The argument module has to be one of the following strings: "math",
+     "mpmath", "numpy", "sympy", "tensorflow".
+     These dictionaries map names of python functions to their equivalent in
+-    other modules.
+-    """
+-    # Required despite static analysis claiming it is not used
+-    from sympy.external import import_module # noqa:F401
++other modules.
++"""
++# Required despite static analysis claiming it is not used
++from sympy.external import import_module # noqa:F401
++"'%s' module can't be used for lambdification" % module)
+     try:
+-        namespace, namespace_default, translations, import_commands = MODULES[
+-            module]
++        namespace, namespace_default, translations, import_commands = MODULES[module]
+     except KeyError:
+-        raise NameError(
+-            "'%s' module can't be used for lambdification" % module)
+-
+-    # Clear namespace or exit
+-    if namespace != namespace_default:
+-        # The namespace was already generated, don't do it again if not forced.
+-        if reload:
+-            namespace.clear()
+-            namespace.update(namespace_default)
+-        else:
+-            return
+-
+-    for import_command in import_commands:
++        raise NameError("'' module can't be used for lambdification" 
++# Clear namespace or exit
++if namespace != namespace_default:
++# The namespace was already generated, don't do it again if not forced.
++if reload:
++namespace.clear()
++namespace.update(namespace_default)
++else:
++return
++
++for import_command in import_commands:
+         if import_command.startswith('import_module'):
+             module = eval(import_command)
+ 
+@@ -145,7 +143,6 @@ def _import(module, reload=False):
+                 namespace.update(module.__dict__)
+                 continue
+         else:
+-            try:
+                 exec(import_command, {}, namespace)
+                 continue
+             except ImportError:
+@@ -715,7 +712,6 @@ def _lambdifygenerated(x):
+ 
+     But if we try to pass in a SymPy expression, it fails
+ 
+-    >>> try:
+     ...     g(x + 1)
+     ... # NumPy release after 1.17 raises TypeError instead of
+     ... # AttributeError
+@@ -755,10 +751,8 @@ def _lambdifygenerated(x):
+ 
+     # If the user hasn't specified any modules, use what is available.
+     if modules is None:
+-        try:
+             _import("scipy")
+         except ImportError:
+-            try:
+                 _import("numpy")
+             except ImportError:
+                 # Use either numpy (if available) or python.math where possible.
+@@ -794,6 +788,9 @@ def _lambdifygenerated(x):
+         #Move on if expr.atoms in not implemented.
+         syms = expr.atoms(Symbol)
+         for term in syms:
++    except ImportError:
++        raise ImportError("Failed to import Mod from sympy.core")
++        from sympy.core import Mod
+             namespace.update({str(term): term})
+ 
+     if printer is None:
+@@ -872,7 +869,6 @@ def _lambdifygenerated(x):
+         for k in keys:
+             if k not in namespace:
+                 ln = "from %s import %s" % (mod, k)
+-                try:
+                     exec(ln, {}, namespace)
+                 except ImportError:
+                     # Tensorflow 2.0 has issues with importing a specific
+@@ -883,7 +879,14 @@ def _lambdifygenerated(x):
+                 imp_mod_lines.append(ln)
+ 
+     # Provide lambda expression with builtins, and compatible implementation of range
++    except ImportError:
++        raise ImportError("Failed to import Mod from sympy.core")
++        from sympy.core import Mod
+     namespace.update({'builtins':builtins, 'range':range})
++    except ImportError:
++        raise ImportError("Failed to import Mod from sympy.core")
++        from sympy.core import Mod
++    namespace.update({'Mod': Mod})
+ 
+     funclocals = {} # type: Dict[str, Any]
+     global _lambdify_generated_counter
+diff --git a/test_mod_fix.py b/test_mod_fix.py
+new file mode 100644
+index 0000000000..f8f3cfb8dc
+--- /dev/null
++++ b/test_mod_fix.py
+@@ -0,0 +1,10 @@
++from sympy import Mod, lambdify, symbols
++import inspect
++
++x, y = symbols('x y')
++expr = -Mod(x, y)
++
++# Original behavior with modules=[]
++f = lambdify([x, y], expr, modules=[])
++print("Result of f(3, 7):", f(3, 7))
++print("Source of f:", inspect.getsource(f))

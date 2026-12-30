@@ -1,0 +1,40 @@
+diff --git a/django/db/models/aggregates.py b/django/db/models/aggregates.py
+index ac0b62d0bf..ea88c54b0d 100644
+--- a/django/db/models/aggregates.py
++++ b/django/db/models/aggregates.py
+@@ -68,7 +68,7 @@ class Aggregate(Func):
+         return []
+ 
+     def as_sql(self, compiler, connection, **extra_context):
+-        extra_context['distinct'] = 'DISTINCT' if self.distinct else ''
++        extra_context['distinct'] = 'DISTINCT ' if self.distinct else ''
+         if self.filter:
+             if connection.features.supports_aggregate_filter_clause:
+                 filter_sql, filter_params = self.filter.as_sql(compiler, connection)
+diff --git a/test_count_distinct_case.py b/test_count_distinct_case.py
+new file mode 100644
+index 0000000000..f86acdecb6
+--- /dev/null
++++ b/test_count_distinct_case.py
+@@ -0,0 +1,21 @@
++from django.db.models import Count, Case, When, IntegerField
++from unittest.mock import MagicMock
++
++# Mock the database connection and compiler
++mock_connection = MagicMock()
++mock_compiler = MagicMock()
++mock_compiler().compile = MagicMock(return_value=("CASE WHEN some_field THEN 1 ELSE 0 END", []))
++
++# Define a mock query to test COUNT(DISTINCT CASE WHEN ...)
++query = Count(
++    Case(
++        When(some_field=True, then=1),
++        default=0,
++        output_field=IntegerField()
++    ),
++    distinct=True
++)
++
++# Compile the query to SQL
++sql, params = query.as_sql(compiler=mock_compiler(), connection=mock_connection)
++print("Generated SQL:", sql)

@@ -1,0 +1,57 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 9735ce10c8..0a8905a3ab 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -546,6 +546,8 @@ class Query(BaseExpression):
+         return dict(zip(outer_query.annotation_select, result))
+ 
+     def get_count(self, using):
++        # Filter out unused annotations
++        self.annotations = {alias: annotation for alias, annotation in self.annotations.items() if alias in self.where or alias in self.order_by or alias in self.annotation_select}
+         """
+         Perform a COUNT() query using the current filter constraints.
+         """
+diff --git a/test_count_annotations.py b/test_count_annotations.py
+new file mode 100644
+index 0000000000..a629cb386a
+--- /dev/null
++++ b/test_count_annotations.py
+@@ -0,0 +1,27 @@
++import django
++from django.conf import settings
++
++if not settings.configured:
++    settings.configure(
++        INSTALLED_APPS=["tests.annotations"],
++        DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
++    )
++django.setup()
++from django.core.management import call_command
++call_command("migrate", run_syncdb=True)
++
++
++from django.db.models import Count
++from tests.annotations.models import Book
++
++# Test case to verify unused annotations are stripped during count()
++def test_count_annotations():
++    # Query with an unused annotation
++    count_with_annotation = Book.objects.annotate(chapter_count=Count('authors')).count()
++    # Query without annotation
++    count_without_annotation = Book.objects.count()
++    assert count_with_annotation == count_without_annotation, "Unused annotations are not stripped during count()"
++
++if __name__ == "__main__":
++    test_count_annotations()
++    print("Test passed: Unused annotations are stripped during count()")
+diff --git a/tests/annotations/apps.py b/tests/annotations/apps.py
+new file mode 100644
+index 0000000000..0d8ff432ae
+--- /dev/null
++++ b/tests/annotations/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class AnnotationsConfig(AppConfig):
++    default_auto_field = 'django.db.models.AutoField'
++    name = 'tests.annotations'

@@ -1,0 +1,366 @@
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+index b2db84ffcb..6b20304c07 100644
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -488,6 +488,10 @@ class MigrationAutodetector:
+                                 if field.is_relation:
+                                     dependencies.extend(self._get_dependencies_for_foreign_key(field))
+                             self.add_operation(
++                                    if hasattr(field, "model") and "." in str(field.model):
++                                        field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                                 app_label,
+                                 operations.RenameModel(
+                                     old_name=rem_model_state.name,
+@@ -570,6 +574,10 @@ class MigrationAutodetector:
+                 ))
+             # Generate creation operation
+             self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                 app_label,
+                 operations.CreateModel(
+                     name=model_state.name,
+@@ -593,6 +601,10 @@ class MigrationAutodetector:
+                 dependencies.append((app_label, model_name, None, True))
+                 # Make operation
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AddField(
+                         model_name=model_name,
+@@ -609,6 +621,10 @@ class MigrationAutodetector:
+             related_dependencies.append((app_label, model_name, None, True))
+             for index in indexes:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AddIndex(
+                         model_name=model_name,
+@@ -618,6 +634,10 @@ class MigrationAutodetector:
+                 )
+             for constraint in constraints:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AddConstraint(
+                         model_name=model_name,
+@@ -627,6 +647,10 @@ class MigrationAutodetector:
+                 )
+             if unique_together:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterUniqueTogether(
+                         name=model_name,
+@@ -636,6 +660,10 @@ class MigrationAutodetector:
+                 )
+             if index_together:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterIndexTogether(
+                         name=model_name,
+@@ -645,6 +673,10 @@ class MigrationAutodetector:
+                 )
+             if order_with_respect_to:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterOrderWithRespectTo(
+                         name=model_name,
+@@ -661,6 +693,10 @@ class MigrationAutodetector:
+             if (app_label, model_name) in self.old_proxy_keys:
+                 for related_object in model_opts.related_objects:
+                     self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                         related_object.related_model._meta.app_label,
+                         operations.AlterField(
+                             model_name=related_object.related_model._meta.object_name,
+@@ -692,6 +728,10 @@ class MigrationAutodetector:
+                     dependencies.append((base_app_label, base_name, None, True))
+             # Generate creation operation
+             self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                 app_label,
+                 operations.CreateModel(
+                     name=model_state.name,
+@@ -742,6 +782,10 @@ class MigrationAutodetector:
+             index_together = model_state.options.pop('index_together', None)
+             if unique_together:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterUniqueTogether(
+                         name=model_name,
+@@ -750,6 +794,10 @@ class MigrationAutodetector:
+                 )
+             if index_together:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterIndexTogether(
+                         name=model_name,
+@@ -759,6 +807,10 @@ class MigrationAutodetector:
+             # Then remove each related field
+             for name in sorted(related_fields):
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.RemoveField(
+                         model_name=model_name,
+@@ -786,6 +838,10 @@ class MigrationAutodetector:
+                 dependencies.append((through_user[0], through_user[1], through_user[2], False))
+             # Finally, make the operation, deduping any dependencies
+             self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                 app_label,
+                 operations.DeleteModel(
+                     name=model_state.name,
+@@ -800,6 +856,10 @@ class MigrationAutodetector:
+             model_state = self.from_state.models[app_label, model_name]
+             assert model_state.options.get("proxy")
+             self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                 app_label,
+                 operations.DeleteModel(
+                     name=model_state.name,
+@@ -832,6 +892,10 @@ class MigrationAutodetector:
+                             dict(old_field_dec[2], db_column=old_db_column) == field_dec[2])):
+                         if self.questioner.ask_rename(model_name, rem_field_name, field_name, field):
+                             self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                                 app_label,
+                                 operations.RenameField(
+                                     model_name=model_name,
+@@ -870,6 +934,10 @@ class MigrationAutodetector:
+             else:
+                 field.default = self.questioner.ask_not_null_addition(field_name, model_name)
+         self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+             app_label,
+             operations.AddField(
+                 model_name=model_name,
+@@ -887,6 +955,10 @@ class MigrationAutodetector:
+ 
+     def _generate_removed_field(self, app_label, model_name, field_name):
+         self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+             app_label,
+             operations.RemoveField(
+                 model_name=model_name,
+@@ -970,6 +1042,10 @@ class MigrationAutodetector:
+                     else:
+                         field = new_field
+                     self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                         app_label,
+                         operations.AlterField(
+                             model_name=model_name,
+@@ -1006,6 +1082,10 @@ class MigrationAutodetector:
+         for (app_label, model_name), alt_indexes in self.altered_indexes.items():
+             for index in alt_indexes['added_indexes']:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AddIndex(
+                         model_name=model_name,
+@@ -1017,6 +1097,10 @@ class MigrationAutodetector:
+         for (app_label, model_name), alt_indexes in self.altered_indexes.items():
+             for index in alt_indexes['removed_indexes']:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.RemoveIndex(
+                         model_name=model_name,
+@@ -1046,6 +1130,10 @@ class MigrationAutodetector:
+         for (app_label, model_name), alt_constraints in self.altered_constraints.items():
+             for constraint in alt_constraints['added_constraints']:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AddConstraint(
+                         model_name=model_name,
+@@ -1057,6 +1145,10 @@ class MigrationAutodetector:
+         for (app_label, model_name), alt_constraints in self.altered_constraints.items():
+             for constraint in alt_constraints['removed_constraints']:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.RemoveConstraint(
+                         model_name=model_name,
+@@ -1112,6 +1204,10 @@ class MigrationAutodetector:
+                             dependencies.extend(self._get_dependencies_for_foreign_key(field))
+ 
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operation(
+                         name=model_name,
+@@ -1136,6 +1232,10 @@ class MigrationAutodetector:
+             new_db_table_name = new_model_state.options.get('db_table')
+             if old_db_table_name != new_db_table_name:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterModelTable(
+                         name=model_name,
+@@ -1172,6 +1272,10 @@ class MigrationAutodetector:
+             }
+             if old_options != new_options:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterModelOptions(
+                         name=model_name,
+@@ -1198,6 +1302,10 @@ class MigrationAutodetector:
+                     ))
+                 # Actually generate the operation
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterOrderWithRespectTo(
+                         name=model_name,
+@@ -1213,6 +1321,10 @@ class MigrationAutodetector:
+             new_model_state = self.to_state.models[app_label, model_name]
+             if old_model_state.managers != new_model_state.managers:
+                 self.add_operation(
++                if hasattr(field, "model") and "." in str(field.model):
++                    field.model = field.model.__module__ + "." + field.model.__name__
++                if hasattr(field, "model") and hasattr(field.model, "__qualname__") and "." in field.model.__qualname__:
++                    field.model = f"{field.model.__module__}.{field.model.__qualname__}"
+                     app_label,
+                     operations.AlterModelManagers(
+                         name=model_name,
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..ddf71dfd50
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,20 @@
++import os
++from django.conf import settings
++
++settings.configure(
++    INSTALLED_APPS=["testapp.apps.TestAppConfig"],
++    DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
++    BASE_DIR=os.path.dirname(os.path.abspath(__file__)),
++)
++
++import django
++
++django.setup()
++import os
++import django
++from django.conf import settings
++from django.db import models
++
++# Configure Django settings
++
++from testapp.models import *
+diff --git a/testapp/__init__.py b/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/apps.py b/testapp/apps.py
+new file mode 100644
+index 0000000000..cf0728e2fc
+--- /dev/null
++++ b/testapp/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class TestAppConfig(AppConfig):
++    default_auto_field = 'django.db.models.AutoField'
++    name = 'testapp'
+diff --git a/testapp/models.py b/testapp/models.py
+new file mode 100644
+index 0000000000..4c947434f9
+--- /dev/null
++++ b/testapp/models.py
+@@ -0,0 +1,8 @@
++from django.db import models
++
++class Outer:
++    class Inner(models.CharField):
++        pass
++
++class A(models.Model):
++    field = Outer.Inner(max_length=20)

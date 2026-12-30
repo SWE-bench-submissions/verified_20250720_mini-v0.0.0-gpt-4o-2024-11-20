@@ -1,0 +1,122 @@
+diff --git a/django/core/management/__init__.py b/django/core/management/__init__.py
+index 1ba093e51f..bfaf54a521 100644
+--- a/django/core/management/__init__.py
++++ b/django/core/management/__init__.py
+@@ -186,9 +186,14 @@ class ManagementUtility:
+     Encapsulate the logic of the django-admin and manage.py utilities.
+     """
+     def __init__(self, argv=None):
+-        self.argv = argv or sys.argv[:]
++        self.argv = [(argv or sys.argv[:])[0] or "django-admin"] + (argv or sys.argv[:])[1:]
++        self.prog_name = "django-admin"
++        print("DEBUG: Before setting self.prog_name")
++        print(f"DEBUG: self.argv={self.argv}")
++        print(f"DEBUG: self.prog_name={self.prog_name}")
+         self.prog_name = os.path.basename(self.argv[0])
+         if self.prog_name == '__main__.py':
++            print(f"DEBUG: self.argv={self.argv}, self.prog_name={self.prog_name}")
+             self.prog_name = 'python -m django'
+         self.settings_exception = None
+ 
+@@ -337,19 +342,22 @@ class ManagementUtility:
+         run, create a parser appropriate to that command, and run it.
+         """
+         try:
+-            subcommand = self.argv[1]
++            subcommand = self.argv[1] if len(self.argv) > 1 else "help"
+         except IndexError:
+             subcommand = 'help'  # Display help if no arguments were given.
+ 
+         # Preprocess options to extract --settings and --pythonpath.
+         # These options could affect the commands that are available, so they
++        print(f"DEBUG: Before parse_known_args, argv={self.argv[2:] if len(self.argv) > 2 else []}")
++        print(f"DEBUG: Calling parse_known_args with argv={self.argv[2:] if len(self.argv) > 2 else []}")
++        print(f"DEBUG: Before CommandParser, self.prog_name={self.prog_name}")
+         # must be processed early.
+-        parser = CommandParser(usage='%(prog)s subcommand [options] [args]', add_help=False, allow_abbrev=False)
++        parser = CommandParser(prog=self.prog_name, usage='%(prog)s subcommand [options] [args]', add_help=False, allow_abbrev=False)
+         parser.add_argument('--settings')
+         parser.add_argument('--pythonpath')
+         parser.add_argument('args', nargs='*')  # catch-all
+         try:
+-            options, args = parser.parse_known_args(self.argv[2:])
++            options, args = parser.parse_known_args(self.argv[2:] if len(self.argv) > 2 else [])
+             handle_default_options(options)
+         except CommandError:
+             pass  # Ignore any option errors at this point.
+diff --git a/django/core/management/base.py b/django/core/management/base.py
+index 463e4e8665..8fe35d3715 100644
+--- a/django/core/management/base.py
++++ b/django/core/management/base.py
+@@ -51,7 +51,39 @@ class CommandParser(ArgumentParser):
+     def __init__(self, *, missing_args_message=None, called_from_command_line=None, **kwargs):
+         self.missing_args_message = missing_args_message
+         self.called_from_command_line = called_from_command_line
++        print(f"DEBUG: CommandParser kwargs={kwargs}")
++        self.prog = kwargs.get("prog", None)
++        print(f"DEBUG: CommandParser attributes={self.__dict__}")
++        print(f"DEBUG: CommandParser initialized with prog={self.prog}")
++        result = super().parse_known_args(args if args is not None else [], namespace)
++        return result
++        return result
++        return result
+         super().__init__(**kwargs)
++    def parse_known_args(self, args=None, namespace=None):
++        args = [] if args is None else args
++        args = args if args is not None else []
++        print(f"DEBUG: Initialized args={args}")
++        args = [] if args is None else args
++        args = args if args is not None else []
++        print(f"DEBUG: Initialized args={args}")
++        args = [] if args is None else args
++        print(f"DEBUG: Initialized args={args}")
++        args = args if args is not None else []
++        print(f"DEBUG: Initialized args={args}")
++        args = [] if args is None else args
++        print(f"DEBUG: Initialized args={args}")
++        args = args if args is not None else []
++        print(f"DEBUG: Initialized args={args}")
++        args = args if args is not None else []
++        print(f"DEBUG: Initialized args={args}")
++        print(f"DEBUG: Initialized args={args}")
++        args = args if args is not None else []
++        print(f"DEBUG: Initialized args={args}")
++        print(f"DEBUG: namespace={namespace}")
++        return super().parse_known_args(args, namespace)
++        print(f"DEBUG: parse_args called with args={args}")
++        print(f"DEBUG: parse_args called with args={args}")
+ 
+     def parse_args(self, args=None, namespace=None):
+         # Catch missing argument for a better error message
+diff --git a/test_argparse.py b/test_argparse.py
+new file mode 100644
+index 0000000000..d3e0da589d
+--- /dev/null
++++ b/test_argparse.py
+@@ -0,0 +1,7 @@
++from argparse import ArgumentParser
++
++parser = ArgumentParser(prog="django-admin", usage="%(prog)s subcommand [options] [args]", add_help=False, allow_abbrev=False)
++try:
++    parser.parse_known_args([])
++except Exception as e:
++    print(f"Error: {e}")
+diff --git a/test_management_utility.py b/test_management_utility.py
+new file mode 100644
+index 0000000000..dd1f6d5504
+--- /dev/null
++++ b/test_management_utility.py
+@@ -0,0 +1,13 @@
++from django.conf import settings
++settings.configure(DEBUG=True)
++import os
++import sys
++from django.core.management import execute_from_command_line
++
++# Simulate an environment where sys.argv[0] is None
++sys.argv = [None, "runserver"]
++
++try:
++    execute_from_command_line(sys.argv)
++except Exception as e:
++    print(f"Error: {e}")

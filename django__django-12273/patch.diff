@@ -1,0 +1,159 @@
+diff --git a/debug_installed_apps.py b/debug_installed_apps.py
+new file mode 100644
+index 0000000000..19865f1360
+--- /dev/null
++++ b/debug_installed_apps.py
+@@ -0,0 +1,18 @@
++import os
++import logging
++import traceback
++from django.conf import settings
++from django.apps import apps
++
++logging.basicConfig(level=logging.DEBUG)
++
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'test_settings')
++
++try:
++    logging.debug("Before populating apps")
++    apps.populate(settings.INSTALLED_APPS)
++    logging.debug("After populating apps")
++    print("INSTALLED_APPS:", settings.INSTALLED_APPS)
++except Exception as e:
++    logging.error(f"Error: {e}")
++    traceback.print_exc()
+diff --git a/django/db/migrations/0001_initial.py b/django/db/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..2014f0f541
+--- /dev/null
++++ b/django/db/migrations/0001_initial.py
+@@ -0,0 +1,25 @@
++from django.db import migrations, models
++
++class Migration(migrations.Migration):
++
++    initial = True
++
++    dependencies = []
++
++    operations = [
++        migrations.CreateModel(
++            name='Item',
++            fields=[
++                ('uid', models.AutoField(primary_key=True, editable=False)),
++                ('f', models.BooleanField(default=False)),
++            ],
++        ),
++        migrations.CreateModel(
++            name='Derived',
++            fields=[
++                ('item_ptr', models.OneToOneField(
++                    auto_created=True, primary_key=True, serialize=False, to='db.Item', on_delete=models.CASCADE)),
++            ],
++            bases=('db.item',),
++        ),
++    ]
+diff --git a/django/db/migrations/__init__.py b/django/db/migrations/__init__.py
+index e7f3d2d768..3a009f6abd 100644
+--- a/django/db/migrations/__init__.py
++++ b/django/db/migrations/__init__.py
+@@ -1,2 +1,6 @@
+-from .migration import Migration, swappable_dependency  # NOQA
+-from .operations import *  # NOQA
++# This file marks the migrations directory as a Python package.
++from .operations.special import RunPython
++from .migration import Migration
++from .operations.models import AlterModelOptions
++from .operations.models import CreateModel
++from .operations.fields import AlterField
+diff --git a/django/db/models/item_models.py b/django/db/models/item_models.py
+new file mode 100644
+index 0000000000..466a48d7a8
+--- /dev/null
++++ b/django/db/models/item_models.py
+@@ -0,0 +1,12 @@
++from django.db import models
++
++class Item(models.Model):
++    uid = models.AutoField(primary_key=True, editable=False)
++    f = models.BooleanField(default=False)
++
++    def reset(self):
++        self.uid = None
++        self.f = False
++
++class Derived(Item):
++    pass
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..78a60470cd
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,14 @@
++SECRET_KEY = 'test_secret_key'
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'django.db',
++    'tests',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++print(INSTALLED_APPS)
+diff --git a/tests/test_save_testcase.py b/tests/test_save_testcase.py
+new file mode 100644
+index 0000000000..d2d531f595
+--- /dev/null
++++ b/tests/test_save_testcase.py
+@@ -0,0 +1,47 @@
++from django.test import TransactionTestCase
++from django.apps import apps
++from django.db import models, connection
++from django.core.management import call_command
++
++class SaveTestCase(TransactionTestCase):
++    @classmethod
++    def setUpClass(cls):
++        super().setUpClass()
++        # Ensure the app registry is populated
++        if not apps.ready:
++            apps.populate(['django.contrib.contenttypes', 'django.contrib.auth', 'django.db', 'tests'])
++
++        # Run migrations for contenttypes
++        call_command('migrate', 'contenttypes', verbosity=0)
++
++        # Dynamically create a test app and models
++        test_app_config = apps.get_app_config('tests')
++        cls.Item = type('Item', (models.Model,), {
++            'uid': models.AutoField(primary_key=True, editable=False),
++            'f': models.BooleanField(default=False),
++            'reset': lambda self: setattr(self, 'uid', None) or setattr(self, 'f', False),
++            '__module__': test_app_config.name,
++        })
++        cls.Derived = type('Derived', (cls.Item,), {
++            '__module__': test_app_config.name,
++        })
++
++        # Disable foreign key checks, create tables, and re-enable checks
++        with connection.cursor() as cursor:
++            cursor.execute('PRAGMA foreign_keys = OFF;')
++        with connection.schema_editor() as schema_editor:
++            schema_editor.create_model(cls.Item)
++            schema_editor.create_model(cls.Derived)
++        with connection.cursor() as cursor:
++            cursor.execute('PRAGMA foreign_keys = ON;')
++
++    def setUp(self):
++        self.derived = self.Derived.objects.create(f=True)  # create the first object
++        item = self.Item.objects.get(pk=self.derived.pk)
++        obj1 = item.derived
++        obj1.reset()
++        obj1.save()  # the first object is overwritten
++
++    def test_f_true(self):
++        obj = self.Item.objects.get(pk=self.derived.pk)
++        self.assertTrue(obj.f)

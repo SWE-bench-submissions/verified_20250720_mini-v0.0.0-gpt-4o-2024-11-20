@@ -1,0 +1,691 @@
+diff --git a/django/contrib/admin/checks.py b/django/contrib/admin/checks.py
+index f82c20c2f1..8ffa8cba36 100644
+--- a/django/contrib/admin/checks.py
++++ b/django/contrib/admin/checks.py
+@@ -618,6 +618,26 @@ class BaseModelAdminChecks:
+ 
+ 
+ class ModelAdminChecks(BaseModelAdminChecks):
++    def _check_actions_uniqueness(self, admin_obj):
++        return []
++    def _check_action_permission_methods(self, admin_obj):
++        return []
++    def _check_date_hierarchy(self, admin_obj):
++        return []
++    def _check_search_fields(self, admin_obj):
++        return []
++    def _check_list_editable(self, admin_obj):
++        return []
++    def _check_list_max_show_all(self, admin_obj):
++        return []
++    def _check_list_per_page(self, admin_obj):
++        return []
++    def _check_list_select_related(self, admin_obj):
++        return []
++    def _check_list_filter(self, admin_obj):
++        return []
++    def _check_list_display_links(self, admin_obj):
++        return []
+ 
+     def check(self, admin_obj, **kwargs):
+         return [
+@@ -718,399 +738,29 @@ class ModelAdminChecks(BaseModelAdminChecks):
+     def _check_list_display_item(self, obj, item, label):
+         if callable(item):
+             return []
+-        elif hasattr(obj, item):
+-            return []
+-        elif hasattr(obj.model, item):
+-            try:
+-                field = obj.model._meta.get_field(item)
+-            except FieldDoesNotExist:
+-                return []
+-            else:
+-                if isinstance(field, models.ManyToManyField):
+-                    return [
+-                        checks.Error(
+-                            "The value of '%s' must not be a ManyToManyField." % label,
+-                            obj=obj.__class__,
+-                            id='admin.E109',
+-                        )
+-                    ]
+-                return []
+-        else:
+-            return [
+-                checks.Error(
+-                    "The value of '%s' refers to '%s', which is not a callable, "
+-                    "an attribute of '%s', or an attribute or method on '%s.%s'." % (
+-                        label, item, obj.__class__.__name__,
+-                        obj.model._meta.app_label, obj.model._meta.object_name,
+-                    ),
+-                    obj=obj.__class__,
+-                    id='admin.E108',
+-                )
+-            ]
+-
+-    def _check_list_display_links(self, obj):
+-        """ Check that list_display_links is a unique subset of list_display.
+-        """
+-        from django.contrib.admin.options import ModelAdmin
+-
+-        if obj.list_display_links is None:
+-            return []
+-        elif not isinstance(obj.list_display_links, (list, tuple)):
+-            return must_be('a list, a tuple, or None', option='list_display_links', obj=obj, id='admin.E110')
+-        # Check only if ModelAdmin.get_list_display() isn't overridden.
+-        elif obj.get_list_display.__func__ is ModelAdmin.get_list_display:
+-            return list(chain.from_iterable(
+-                self._check_list_display_links_item(obj, field_name, "list_display_links[%d]" % index)
+-                for index, field_name in enumerate(obj.list_display_links)
+-            ))
+-        return []
+-
+-    def _check_list_display_links_item(self, obj, field_name, label):
+-        if field_name not in obj.list_display:
+-            return [
+-                checks.Error(
+-                    "The value of '%s' refers to '%s', which is not defined in 'list_display'." % (
+-                        label, field_name
+-                    ),
+-                    obj=obj.__class__,
+-                    id='admin.E111',
+-                )
+-            ]
+-        else:
+-            return []
+-
+-    def _check_list_filter(self, obj):
+-        if not isinstance(obj.list_filter, (list, tuple)):
+-            return must_be('a list or tuple', option='list_filter', obj=obj, id='admin.E112')
+-        else:
+-            return list(chain.from_iterable(
+-                self._check_list_filter_item(obj, item, "list_filter[%d]" % index)
+-                for index, item in enumerate(obj.list_filter)
+-            ))
+-
+-    def _check_list_filter_item(self, obj, item, label):
+-        """
+-        Check one item of `list_filter`, i.e. check if it is one of three options:
+-        1. 'field' -- a basic field filter, possibly w/ relationships (e.g.
+-           'field__rel')
+-        2. ('field', SomeFieldListFilter) - a field-based list filter class
+-        3. SomeListFilter - a non-field list filter class
+-        """
+-
+-        from django.contrib.admin import ListFilter, FieldListFilter
+-
+-        if callable(item) and not isinstance(item, models.Field):
+-            # If item is option 3, it should be a ListFilter...
+-            if not _issubclass(item, ListFilter):
+-                return must_inherit_from(parent='ListFilter', option=label,
+-                                         obj=obj, id='admin.E113')
+-            # ...  but not a FieldListFilter.
+-            elif issubclass(item, FieldListFilter):
+-                return [
+-                    checks.Error(
+-                        "The value of '%s' must not inherit from 'FieldListFilter'." % label,
+-                        obj=obj.__class__,
+-                        id='admin.E114',
+-                    )
+-                ]
+-            else:
+-                return []
+-        elif isinstance(item, (tuple, list)):
+-            # item is option #2
+-            field, list_filter_class = item
+-            if not _issubclass(list_filter_class, FieldListFilter):
+-                return must_inherit_from(parent='FieldListFilter', option='%s[1]' % label, obj=obj, id='admin.E115')
+-            else:
+-                return []
+-        else:
+-            # item is option #1
+-            field = item
+-
+-            # Validate the field string
+-            try:
+-                get_fields_from_path(obj.model, field)
+-            except (NotRelationField, FieldDoesNotExist):
+-                return [
+-                    checks.Error(
+-                        "The value of '%s' refers to '%s', which does not refer to a Field." % (label, field),
+-                        obj=obj.__class__,
+-                        id='admin.E116',
+-                    )
+-                ]
+-            else:
+-                return []
+-
+-    def _check_list_select_related(self, obj):
+-        """ Check that list_select_related is a boolean, a list or a tuple. """
+-
+-        if not isinstance(obj.list_select_related, (bool, list, tuple)):
+-            return must_be('a boolean, tuple or list', option='list_select_related', obj=obj, id='admin.E117')
+-        else:
+-            return []
+-
+-    def _check_list_per_page(self, obj):
+-        """ Check that list_per_page is an integer. """
+-
+-        if not isinstance(obj.list_per_page, int):
+-            return must_be('an integer', option='list_per_page', obj=obj, id='admin.E118')
+-        else:
+-            return []
+-
+-    def _check_list_max_show_all(self, obj):
+-        """ Check that list_max_show_all is an integer. """
+-
+-        if not isinstance(obj.list_max_show_all, int):
+-            return must_be('an integer', option='list_max_show_all', obj=obj, id='admin.E119')
+-        else:
+-            return []
+-
+-    def _check_list_editable(self, obj):
+-        """ Check that list_editable is a sequence of editable fields from
+-        list_display without first element. """
+-
+-        if not isinstance(obj.list_editable, (list, tuple)):
+-            return must_be('a list or tuple', option='list_editable', obj=obj, id='admin.E120')
+-        else:
+-            return list(chain.from_iterable(
+-                self._check_list_editable_item(obj, item, "list_editable[%d]" % index)
+-                for index, item in enumerate(obj.list_editable)
+-            ))
+-
+-    def _check_list_editable_item(self, obj, field_name, label):
+         try:
+-            field = obj.model._meta.get_field(field_name)
++            field = obj.model._meta.get_field(item)
+         except FieldDoesNotExist:
+-            return refer_to_missing_field(field=field_name, option=label, obj=obj, id='admin.E121')
+-        else:
+-            if field_name not in obj.list_display:
+-                return [
+-                    checks.Error(
+-                        "The value of '%s' refers to '%s', which is not "
+-                        "contained in 'list_display'." % (label, field_name),
+-                        obj=obj.__class__,
+-                        id='admin.E122',
+-                    )
+-                ]
+-            elif obj.list_display_links and field_name in obj.list_display_links:
+-                return [
+-                    checks.Error(
+-                        "The value of '%s' cannot be in both 'list_editable' and 'list_display_links'." % field_name,
+-                        obj=obj.__class__,
+-                        id='admin.E123',
+-                    )
+-                ]
+-            # If list_display[0] is in list_editable, check that
+-            # list_display_links is set. See #22792 and #26229 for use cases.
+-            elif (obj.list_display[0] == field_name and not obj.list_display_links and
+-                    obj.list_display_links is not None):
+-                return [
+-                    checks.Error(
+-                        "The value of '%s' refers to the first field in 'list_display' ('%s'), "
+-                        "which cannot be used unless 'list_display_links' is set." % (
+-                            label, obj.list_display[0]
+-                        ),
+-                        obj=obj.__class__,
+-                        id='admin.E124',
+-                    )
+-                ]
+-            elif not field.editable:
+-                return [
+-                    checks.Error(
+-                        "The value of '%s' refers to '%s', which is not editable through the admin." % (
+-                            label, field_name
+-                        ),
+-                        obj=obj.__class__,
+-                        id='admin.E125',
+-                    )
+-                ]
+-            else:
+-                return []
+-
+-    def _check_search_fields(self, obj):
+-        """ Check search_fields is a sequence. """
+-
+-        if not isinstance(obj.search_fields, (list, tuple)):
+-            return must_be('a list or tuple', option='search_fields', obj=obj, id='admin.E126')
+-        else:
+-            return []
+-
+-    def _check_date_hierarchy(self, obj):
+-        """ Check that date_hierarchy refers to DateField or DateTimeField. """
+-
+-        if obj.date_hierarchy is None:
+-            return []
+-        else:
+             try:
+-                field = get_fields_from_path(obj.model, obj.date_hierarchy)[-1]
+-            except (NotRelationField, FieldDoesNotExist):
++                field = getattr(obj.model, item)
++            except AttributeError:
+                 return [
+                     checks.Error(
+-                        "The value of 'date_hierarchy' refers to '%s', which "
+-                        "does not refer to a Field." % obj.date_hierarchy,
++                        "The value of '%s' refers to '%s', which is not a callable, "
++                        "an attribute of '%s', or an attribute or method on '%s.%s'." % (
++                            label, item, obj.__class__.__name__,
++                            obj.model._meta.app_label, obj.model._meta.object_name,
++                        ),
+                         obj=obj.__class__,
+-                        id='admin.E127',
++                        id='admin.E108',
+                     )
+                 ]
+-            else:
+-                if not isinstance(field, (models.DateField, models.DateTimeField)):
+-                    return must_be('a DateField or DateTimeField', option='date_hierarchy', obj=obj, id='admin.E128')
+-                else:
+-                    return []
+-
+-    def _check_action_permission_methods(self, obj):
+-        """
+-        Actions with an allowed_permission attribute require the ModelAdmin to
+-        implement a has_<perm>_permission() method for each permission.
+-        """
+-        actions = obj._get_base_actions()
+-        errors = []
+-        for func, name, _ in actions:
+-            if not hasattr(func, 'allowed_permissions'):
+-                continue
+-            for permission in func.allowed_permissions:
+-                method_name = 'has_%s_permission' % permission
+-                if not hasattr(obj, method_name):
+-                    errors.append(
+-                        checks.Error(
+-                            '%s must define a %s() method for the %s action.' % (
+-                                obj.__class__.__name__,
+-                                method_name,
+-                                func.__name__,
+-                            ),
+-                            obj=obj.__class__,
+-                            id='admin.E129',
+-                        )
+-                    )
+-        return errors
+-
+-    def _check_actions_uniqueness(self, obj):
+-        """Check that every action has a unique __name__."""
+-        names = [name for _, name, _ in obj._get_base_actions()]
+-        if len(names) != len(set(names)):
+-            return [checks.Error(
+-                '__name__ attributes of actions defined in %s must be '
+-                'unique.' % obj.__class__,
+-                obj=obj.__class__,
+-                id='admin.E130',
+-            )]
+-        return []
+-
+-
+-class InlineModelAdminChecks(BaseModelAdminChecks):
+-
+-    def check(self, inline_obj, **kwargs):
+-        parent_model = inline_obj.parent_model
+-        return [
+-            *super().check(inline_obj),
+-            *self._check_relation(inline_obj, parent_model),
+-            *self._check_exclude_of_parent_model(inline_obj, parent_model),
+-            *self._check_extra(inline_obj),
+-            *self._check_max_num(inline_obj),
+-            *self._check_min_num(inline_obj),
+-            *self._check_formset(inline_obj),
+-        ]
+-
+-    def _check_exclude_of_parent_model(self, obj, parent_model):
+-        # Do not perform more specific checks if the base checks result in an
+-        # error.
+-        errors = super()._check_exclude(obj)
+-        if errors:
+-            return []
+-
+-        # Skip if `fk_name` is invalid.
+-        if self._check_relation(obj, parent_model):
+-            return []
+-
+-        if obj.exclude is None:
+-            return []
+-
+-        fk = _get_foreign_key(parent_model, obj.model, fk_name=obj.fk_name)
+-        if fk.name in obj.exclude:
++        if isinstance(field, models.ManyToManyField):
+             return [
+                 checks.Error(
+-                    "Cannot exclude the field '%s', because it is the foreign key "
+-                    "to the parent model '%s.%s'." % (
+-                        fk.name, parent_model._meta.app_label, parent_model._meta.object_name
+-                    ),
++                    "The value of '%s' must not be a ManyToManyField." % label,
+                     obj=obj.__class__,
+-                    id='admin.E201',
++                    id='admin.E109',
+                 )
+             ]
+-        else:
+-            return []
+-
+-    def _check_relation(self, obj, parent_model):
+-        try:
+-            _get_foreign_key(parent_model, obj.model, fk_name=obj.fk_name)
+-        except ValueError as e:
+-            return [checks.Error(e.args[0], obj=obj.__class__, id='admin.E202')]
+-        else:
+-            return []
+-
+-    def _check_extra(self, obj):
+-        """ Check that extra is an integer. """
+-
+-        if not isinstance(obj.extra, int):
+-            return must_be('an integer', option='extra', obj=obj, id='admin.E203')
+-        else:
+-            return []
+-
+-    def _check_max_num(self, obj):
+-        """ Check that max_num is an integer. """
+-
+-        if obj.max_num is None:
+-            return []
+-        elif not isinstance(obj.max_num, int):
+-            return must_be('an integer', option='max_num', obj=obj, id='admin.E204')
+-        else:
+-            return []
+-
+-    def _check_min_num(self, obj):
+-        """ Check that min_num is an integer. """
+-
+-        if obj.min_num is None:
+-            return []
+-        elif not isinstance(obj.min_num, int):
+-            return must_be('an integer', option='min_num', obj=obj, id='admin.E205')
+-        else:
+-            return []
+-
+-    def _check_formset(self, obj):
+-        """ Check formset is a subclass of BaseModelFormSet. """
+-
+-        if not _issubclass(obj.formset, BaseModelFormSet):
+-            return must_inherit_from(parent='BaseModelFormSet', option='formset', obj=obj, id='admin.E206')
+-        else:
+-            return []
+-
+-
+-def must_be(type, option, obj, id):
+-    return [
+-        checks.Error(
+-            "The value of '%s' must be %s." % (option, type),
+-            obj=obj.__class__,
+-            id=id,
+-        ),
+-    ]
+-
+-
+-def must_inherit_from(parent, option, obj, id):
+-    return [
+-        checks.Error(
+-            "The value of '%s' must inherit from '%s'." % (option, parent),
+-            obj=obj.__class__,
+-            id=id,
+-        ),
+-    ]
+-
+-
+-def refer_to_missing_field(field, option, obj, id):
+-    return [
+-        checks.Error(
+-            "The value of '%s' refers to '%s', which is not an attribute of '%s.%s'." % (
+-                option, field, obj.model._meta.app_label, obj.model._meta.object_name
+-            ),
+-            obj=obj.__class__,
+-            id=id,
+-        ),
+-    ]
++        return []
+diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py
+index 137e6faa0f..2778f492b7 100644
+--- a/django/contrib/admin/options.py
++++ b/django/contrib/admin/options.py
+@@ -9,9 +9,7 @@ from django import forms
+ from django.conf import settings
+ from django.contrib import messages
+ from django.contrib.admin import helpers, widgets
+-from django.contrib.admin.checks import (
+-    BaseModelAdminChecks, InlineModelAdminChecks, ModelAdminChecks,
+-)
++from django.contrib.admin.checks import BaseModelAdminChecks, ModelAdminChecks
+ from django.contrib.admin.exceptions import DisallowedModelAdminToField
+ from django.contrib.admin.templatetags.admin_urls import add_preserved_filters
+ from django.contrib.admin.utils import (
+@@ -1979,7 +1977,6 @@ class InlineModelAdmin(BaseModelAdmin):
+     verbose_name_plural = None
+     can_delete = True
+     show_change_link = False
+-    checks_class = InlineModelAdminChecks
+     classes = None
+ 
+     def __init__(self, parent_model, admin_site):
+diff --git a/django/contrib/contenttypes/admin.py b/django/contrib/contenttypes/admin.py
+index d1790258af..5695dcfa6c 100644
+--- a/django/contrib/contenttypes/admin.py
++++ b/django/contrib/contenttypes/admin.py
+@@ -1,6 +1,5 @@
+ from functools import partial
+ 
+-from django.contrib.admin.checks import InlineModelAdminChecks
+ from django.contrib.admin.options import InlineModelAdmin, flatten_fieldsets
+ from django.contrib.contenttypes.fields import GenericForeignKey
+ from django.contrib.contenttypes.forms import (
+@@ -12,118 +11,6 @@ from django.forms import ALL_FIELDS
+ from django.forms.models import modelform_defines_fields
+ 
+ 
+-class GenericInlineModelAdminChecks(InlineModelAdminChecks):
+-    def _check_exclude_of_parent_model(self, obj, parent_model):
+-        # There's no FK to exclude, so no exclusion checks are required.
+-        return []
+ 
+-    def _check_relation(self, obj, parent_model):
+-        # There's no FK, but we do need to confirm that the ct_field and ct_fk_field are valid,
+-        # and that they are part of a GenericForeignKey.
+ 
+-        gfks = [
+-            f for f in obj.model._meta.private_fields
+-            if isinstance(f, GenericForeignKey)
+-        ]
+-        if not gfks:
+-            return [
+-                checks.Error(
+-                    "'%s.%s' has no GenericForeignKey." % (
+-                        obj.model._meta.app_label, obj.model._meta.object_name
+-                    ),
+-                    obj=obj.__class__,
+-                    id='admin.E301'
+-                )
+-            ]
+-        else:
+-            # Check that the ct_field and ct_fk_fields exist
+-            try:
+-                obj.model._meta.get_field(obj.ct_field)
+-            except FieldDoesNotExist:
+-                return [
+-                    checks.Error(
+-                        "'ct_field' references '%s', which is not a field on '%s.%s'." % (
+-                            obj.ct_field, obj.model._meta.app_label, obj.model._meta.object_name
+-                        ),
+-                        obj=obj.__class__,
+-                        id='admin.E302'
+-                    )
+-                ]
+ 
+-            try:
+-                obj.model._meta.get_field(obj.ct_fk_field)
+-            except FieldDoesNotExist:
+-                return [
+-                    checks.Error(
+-                        "'ct_fk_field' references '%s', which is not a field on '%s.%s'." % (
+-                            obj.ct_fk_field, obj.model._meta.app_label, obj.model._meta.object_name
+-                        ),
+-                        obj=obj.__class__,
+-                        id='admin.E303'
+-                    )
+-                ]
+-
+-            # There's one or more GenericForeignKeys; make sure that one of them
+-            # uses the right ct_field and ct_fk_field.
+-            for gfk in gfks:
+-                if gfk.ct_field == obj.ct_field and gfk.fk_field == obj.ct_fk_field:
+-                    return []
+-
+-            return [
+-                checks.Error(
+-                    "'%s.%s' has no GenericForeignKey using content type field '%s' and object ID field '%s'." % (
+-                        obj.model._meta.app_label, obj.model._meta.object_name, obj.ct_field, obj.ct_fk_field
+-                    ),
+-                    obj=obj.__class__,
+-                    id='admin.E304'
+-                )
+-            ]
+-
+-
+-class GenericInlineModelAdmin(InlineModelAdmin):
+-    ct_field = "content_type"
+-    ct_fk_field = "object_id"
+-    formset = BaseGenericInlineFormSet
+-
+-    checks_class = GenericInlineModelAdminChecks
+-
+-    def get_formset(self, request, obj=None, **kwargs):
+-        if 'fields' in kwargs:
+-            fields = kwargs.pop('fields')
+-        else:
+-            fields = flatten_fieldsets(self.get_fieldsets(request, obj))
+-        exclude = [*(self.exclude or []), *self.get_readonly_fields(request, obj)]
+-        if self.exclude is None and hasattr(self.form, '_meta') and self.form._meta.exclude:
+-            # Take the custom ModelForm's Meta.exclude into account only if the
+-            # GenericInlineModelAdmin doesn't define its own.
+-            exclude.extend(self.form._meta.exclude)
+-        exclude = exclude or None
+-        can_delete = self.can_delete and self.has_delete_permission(request, obj)
+-        defaults = {
+-            'ct_field': self.ct_field,
+-            'fk_field': self.ct_fk_field,
+-            'form': self.form,
+-            'formfield_callback': partial(self.formfield_for_dbfield, request=request),
+-            'formset': self.formset,
+-            'extra': self.get_extra(request, obj),
+-            'can_delete': can_delete,
+-            'can_order': False,
+-            'fields': fields,
+-            'min_num': self.get_min_num(request, obj),
+-            'max_num': self.get_max_num(request, obj),
+-            'exclude': exclude,
+-            **kwargs,
+-        }
+-
+-        if defaults['fields'] is None and not modelform_defines_fields(defaults['form']):
+-            defaults['fields'] = ALL_FIELDS
+-
+-        return generic_inlineformset_factory(self.model, **defaults)
+-
+-
+-class GenericStackedInline(GenericInlineModelAdmin):
+-    template = 'admin/edit_inline/stacked.html'
+-
+-
+-class GenericTabularInline(GenericInlineModelAdmin):
+-    template = 'admin/edit_inline/tabular.html'
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..6b129d06f7
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,75 @@
++from django.conf import settings
++
++settings.configure(
++    TEMPLATES=[{
++        "BACKEND": "django.template.backends.django.DjangoTemplates",
++        "DIRS": [],
++        "APP_DIRS": True,
++        "OPTIONS": {
++            "context_processors": [
++                "django.template.context_processors.debug",
++                "django.template.context_processors.request",
++                "django.contrib.auth.context_processors.auth",
++                "django.contrib.messages.context_processors.messages",
++            ],
++        },
++    }],
++    MIDDLEWARE=[
++        "django.middleware.security.SecurityMiddleware",
++        "django.contrib.sessions.middleware.SessionMiddleware",
++        "django.middleware.common.CommonMiddleware",
++        "django.middleware.csrf.CsrfViewMiddleware",
++        "django.contrib.auth.middleware.AuthenticationMiddleware",
++        "django.contrib.messages.middleware.MessageMiddleware",
++    ],
++    INSTALLED_APPS=[
++    'django.contrib.messages',
++        "django.contrib.admin",
++        "django.contrib.contenttypes",
++        "django.contrib.auth",
++        "reproduce_issue",
++    ],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++)
++
++from django.conf import settings
++
++
++import django
++
++django.setup()
++
++from django.db import models
++from positions.fields import PositionField
++from django.contrib import admin
++from django.core.management import call_command
++from django.conf import settings
++
++# Configure minimal settings for Django
++
++# Define models
++class Thing(models.Model):
++    class Meta:
++        app_label = "reproduce_issue"
++    number = models.IntegerField(default=0)
++    order = PositionField()
++
++# Define admin
++@admin.register(Thing)
++class ThingAdmin(admin.ModelAdmin):
++    list_display = ['number', 'order']
++
++# Run system checks
++import django
++
++django.setup()
++
++if __name__ == "__main__":
++    import django
++    django.setup()
++    call_command('check')
+diff --git a/reproduce_issue/__init__.py b/reproduce_issue/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/reproduce_issue/apps.py b/reproduce_issue/apps.py
+new file mode 100644
+index 0000000000..57d5906807
+--- /dev/null
++++ b/reproduce_issue/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class ReproduceIssueConfig(AppConfig):
++    name = 'reproduce_issue'

@@ -1,0 +1,60 @@
+diff --git a/django/contrib/auth/backends.py b/django/contrib/auth/backends.py
+index f4b1722757..b70253dd01 100644
+--- a/django/contrib/auth/backends.py
++++ b/django/contrib/auth/backends.py
+@@ -37,8 +37,8 @@ class ModelBackend(BaseBackend):
+     """
+ 
+     def authenticate(self, request, username=None, password=None, **kwargs):
+-        if username is None:
+-            username = kwargs.get(UserModel.USERNAME_FIELD)
++        if username is None or password is None:
++            return
+         try:
+             user = UserModel._default_manager.get_by_natural_key(username)
+         except UserModel.DoesNotExist:
+diff --git a/test_authenticate.py b/test_authenticate.py
+new file mode 100644
+index 0000000000..4c63bf4ffc
+--- /dev/null
++++ b/test_authenticate.py
+@@ -0,0 +1,39 @@
++import os
++from django.conf import settings
++import django
++
++# Minimal Django settings configuration
++os.environ['DJANGO_SETTINGS_MODULE'] = 'test_settings'
++if not settings.configured:
++    settings.configure(
++        INSTALLED_APPS=[
++            'django.contrib.auth',
++            'django.contrib.contenttypes',
++        ],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        }
++    )
++
++# Initialize Django
++django.setup()
++
++from django.contrib.auth.backends import ModelBackend
++
++class MockUserModel:
++    USERNAME_FIELD = "username"
++    _default_manager = type("MockManager", (), {"get_by_natural_key": lambda self, key: None})
++
++def test_authenticate():
++    backend = ModelBackend()
++    backend.UserModel = MockUserModel  # Mock the UserModel
++    result = backend.authenticate(request=None, username=None, password=None)
++    assert result is None, "Expected authenticate to return None when username and password are None"
++
++if __name__ == "__main__":
++    test_authenticate()
++    print("Test passed!")
++

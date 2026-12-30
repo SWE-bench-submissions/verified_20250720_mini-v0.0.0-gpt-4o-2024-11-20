@@ -1,0 +1,68 @@
+diff --git a/django/template/engine.py b/django/template/engine.py
+index dfaa67ba12..ff9ce58d59 100644
+--- a/django/template/engine.py
++++ b/django/template/engine.py
+@@ -160,7 +160,7 @@ class Engine:
+         if isinstance(context, Context):
+             return t.render(context)
+         else:
+-            return t.render(Context(context))
++            return t.render(Context(context, autoescape=self.autoescape))
+ 
+     def select_template(self, template_name_list):
+         """
+diff --git a/tests/settings.py b/tests/settings.py
+new file mode 100644
+index 0000000000..dd1d1b3a3d
+--- /dev/null
++++ b/tests/settings.py
+@@ -0,0 +1,25 @@
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'django.template',
++]
++
++TEMPLATES = [
++    {
++        'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        'DIRS': [],
++        'APP_DIRS': True,
++        'OPTIONS': {
++            'context_processors': [],
++        },
++    },
++]
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++
++SECRET_KEY = 'test-secret-key'
+diff --git a/tests/template_tests/test_engine.py b/tests/template_tests/test_engine.py
+index 2bb8601fbb..36a23772e6 100644
+--- a/tests/template_tests/test_engine.py
++++ b/tests/template_tests/test_engine.py
+@@ -1,3 +1,6 @@
++import django
++
++django.setup()
+ import os
+ 
+ from django.core.exceptions import ImproperlyConfigured
+@@ -16,6 +19,12 @@ class RenderToStringTest(SimpleTestCase):
+         self.engine = Engine(dirs=[TEMPLATE_DIR])
+ 
+     def test_basic_context(self):
++        def test_autoescape_false(self):
++             engine = Engine(dirs=[TEMPLATE_DIR], autoescape=False)
++             self.assertEqual(
++                 engine.render_to_string("test_context.html", {"obj": "<b>test</b>"}),
++                 "obj:<b>test</b>\n",
++             )
+         self.assertEqual(
+             self.engine.render_to_string('test_context.html', {'obj': 'test'}),
+             'obj:test\n',

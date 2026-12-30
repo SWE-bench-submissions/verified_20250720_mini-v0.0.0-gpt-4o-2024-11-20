@@ -1,0 +1,35 @@
+diff --git a/django/core/management/base.py b/django/core/management/base.py
+index e6cbf8c64f..0dd13f3a56 100644
+--- a/django/core/management/base.py
++++ b/django/core/management/base.py
+@@ -144,6 +144,7 @@ class OutputWrapper(TextIOBase):
+         return hasattr(self._out, 'isatty') and self._out.isatty()
+ 
+     def write(self, msg='', style_func=None, ending=None):
++        self._out.flush()
+         ending = self.ending if ending is None else ending
+         if ending and not msg.endswith(ending):
+             msg += ending
+diff --git a/test_migration_flush.py b/test_migration_flush.py
+new file mode 100644
+index 0000000000..c9b6235796
+--- /dev/null
++++ b/test_migration_flush.py
+@@ -0,0 +1,17 @@
++import time
++from django.core.management import call_command
++
++class FakeMigration:
++    def __str__(self):
++        return "fake_migration"
++
++def simulate_migration():
++    print("Starting migration simulation...")
++    for i in range(3):
++        print(f"Applying migration {i + 1}...", end="")
++        time.sleep(2)  # Simulate a delay
++        print(" OK")
++    print("Migration simulation complete.")
++
++if __name__ == "__main__":
++    simulate_migration()

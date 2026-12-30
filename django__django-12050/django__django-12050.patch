@@ -1,0 +1,55 @@
+diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py
+index 247e3680c0..9f7ab42d65 100644
+--- a/django/urls/resolvers.py
++++ b/django/urls/resolvers.py
+@@ -63,11 +63,17 @@ class ResolverMatch:
+         )
+ 
+ 
++_resolver_cache = {}
++
+ @functools.lru_cache(maxsize=None)
++
+ def get_resolver(urlconf=None):
++    if urlconf not in _resolver_cache:
++        _resolver_cache[urlconf] = URLResolver(RegexPattern(r"^/"), urlconf)
++        return _resolver_cache[urlconf]
+     if urlconf is None:
+         urlconf = settings.ROOT_URLCONF
+-    return URLResolver(RegexPattern(r'^/'), urlconf)
++        return URLResolver(RegexPattern(r'^/'), urlconf)
+ 
+ 
+ @functools.lru_cache(maxsize=None)
+diff --git a/tests/test_resolvers.py b/tests/test_resolvers.py
+new file mode 100644
+index 0000000000..7a3d55136d
+--- /dev/null
++++ b/tests/test_resolvers.py
+@@ -0,0 +1,26 @@
++from django.conf import settings
++settings.configure(DEBUG=True, ROOT_URLCONF="test_urls")
++
++from django.urls.resolvers import get_resolver
++from django.conf import settings
++
++def test_get_resolver_caching():
++    # Ensure ROOT_URLCONF is set
++    settings.ROOT_URLCONF = 'test_urls'
++
++    # Call get_resolver twice with the same urlconf
++    resolver1 = get_resolver()
++    resolver2 = get_resolver()
++
++    # Assert that the same instance is returned
++    assert resolver1 is resolver2, "get_resolver did not return the cached instance"
++
++    # Call get_resolver with a different urlconf
++    resolver3 = get_resolver('another_test_urls')
++
++    # Assert that a new instance is created for a different urlconf
++    assert resolver1 is not resolver3, "get_resolver did not create a new instance for a different urlconf"
++
++if __name__ == "__main__":
++    test_get_resolver_caching()
++    print("All tests passed!")

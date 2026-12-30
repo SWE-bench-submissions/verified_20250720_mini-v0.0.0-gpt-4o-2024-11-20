@@ -1,0 +1,42 @@
+diff --git a/sklearn/linear_model/logistic.py b/sklearn/linear_model/logistic.py
+index 1999f1dae..0d107b018 100644
+--- a/sklearn/linear_model/logistic.py
++++ b/sklearn/linear_model/logistic.py
+@@ -2172,9 +2172,14 @@ class LogisticRegressionCV(LogisticRegression, BaseEstimator,
+                 best_indices = np.argmax(scores, axis=1)
+                 if self.multi_class == 'ovr':
+                     w = np.mean([coefs_paths[i, best_indices[i], :]
+-                                 for i in range(len(folds))], axis=0)
+-                else:
+-                    w = np.mean([coefs_paths[:, i, best_indices[i], :]
++                for i in range(len(folds))], axis=0)
++                                    else:
++                print("DEBUG: coefs_paths shape:", coefs_paths.shape)
++                print("DEBUG: coefs_paths shape:", coefs_paths.shape)
++                print("DEBUG: coefs_paths shape:", coefs_paths.shape)
++        print("DEBUG: coefs_paths shape:", coefs_paths.shape)
++            print("DEBUG: coefs_paths shape:", coefs_paths.shape)
++                    w = np.mean([np.expand_dims(coefs_paths[:, i, best_indices[i], :], axis=0) if coefs_paths.ndim == 3 else coefs_paths[:, i, best_indices[i], :]
+                                  for i in range(len(folds))], axis=0)
+ 
+                 best_indices_C = best_indices % len(self.Cs_)
+diff --git a/test_logistic_cv.py b/test_logistic_cv.py
+new file mode 100644
+index 000000000..e7400e118
+--- /dev/null
++++ b/test_logistic_cv.py
+@@ -0,0 +1,14 @@
++import numpy as np
++from sklearn.linear_model import LogisticRegressionCV
++
++# Reproducing the issue
++np.random.seed(29)
++X = np.random.normal(size=(1000, 3))
++beta = np.random.normal(size=3)
++intercept = np.random.normal(size=None)
++y = np.sign(intercept + X @ beta)
++
++# LogisticRegressionCV with refit=False
++model = LogisticRegressionCV(cv=5, solver='saga', tol=1e-2, refit=False)
++model.fit(X, y)
++print("Test passed: No IndexError occurred.")

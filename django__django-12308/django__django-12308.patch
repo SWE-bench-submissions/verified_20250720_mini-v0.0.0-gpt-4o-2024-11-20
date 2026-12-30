@@ -1,0 +1,120 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 29e33c075f..b539db40d6 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -1410,9 +1410,10 @@ class SQLDeleteCompiler(SQLCompiler):
+         return sum(self.query.alias_refcount[t] > 0 for t in self.query.alias_map) == 1
+ 
+     def _as_sql(self, query):
+-        result = [
+-            'DELETE FROM %s' % self.quote_name_unless_alias(query.base_table)
+-        ]
++    print("DEBUG: base_table =", query.base_table)
++    print("DEBUG: base_table =", query.base_table)
++    'DELETE FROM %s' % self.quote_name_unless_alias(query.base_table)
++    ]
+         where, params = self.compile(query.where)
+         if where:
+             result.append('WHERE %s' % where)
+@@ -1423,19 +1424,20 @@ class SQLDeleteCompiler(SQLCompiler):
+         Create the SQL for this query. Return the SQL string and list of
+         parameters.
+         """
+-        if self.single_alias:
+-            return self._as_sql(self.query)
+-        innerq = self.query.clone()
+-        innerq.__class__ = Query
+-        innerq.clear_select_clause()
+-        pk = self.query.model._meta.pk
+-        innerq.select = [
+-            pk.get_col(self.query.get_initial_alias())
+-        ]
+-        outerq = Query(self.query.model)
+-        outerq.where = self.query.where_class()
+-        outerq.add_q(Q(pk__in=innerq))
+-        return self._as_sql(outerq)
++##        if self.single_alias:
++        return self._as_sql(self.query)
++##            return self._as_sql(self.query)
++##        innerq = self.query.clone()
++##        innerq.__class__ = Query
++##        innerq.clear_select_clause()
++##        pk = self.query.model._meta.pk
++##        innerq.select = [
++##            pk.get_col(self.query.get_initial_alias())
++##        ]
++##        outerq = Query(self.query.model)
++##        outerq.where = self.query.where_class()
++##        outerq.add_q(Q(pk__in=innerq))
++##        return self._as_sql(outerq)
+ 
+ 
+ class SQLUpdateCompiler(SQLCompiler):
+diff --git a/django/db/models/sql/subqueries.py b/django/db/models/sql/subqueries.py
+index 72b6712864..6d44454b1c 100644
+--- a/django/db/models/sql/subqueries.py
++++ b/django/db/models/sql/subqueries.py
+@@ -37,11 +37,12 @@ class DeleteQuery(Query):
+         num_deleted = 0
+         field = self.get_meta().pk
+         for offset in range(0, len(pk_list), GET_ITERATOR_CHUNK_SIZE):
+-            self.where = self.where_class()
+-            self.add_q(Q(
+-                **{field.attname + '__in': pk_list[offset:offset + GET_ITERATOR_CHUNK_SIZE]}))
++            print("DEBUG: base_table =", self.get_meta().db_table)
++            print("DEBUG: base_table =", self.get_meta().db_table)
++            print("DEBUG: base_table =", self.get_meta().db_table)
++            self.add_q(Q({field.attname + '__in': pk_list[offset:offset + GET_ITERATOR_CHUNK_SIZE]}))
+             num_deleted += self.do_query(self.get_meta().db_table, self.where, using=using)
+-        return num_deleted
++            return num_deleted
+ 
+ 
+ class UpdateQuery(Query):
+diff --git a/test_delete_behavior.py b/test_delete_behavior.py
+new file mode 100644
+index 0000000000..ad7a0cd39f
+--- /dev/null
++++ b/test_delete_behavior.py
+@@ -0,0 +1,41 @@
++import os
++import django
++from django.conf import settings
++from django.db import models, connection
++
++# Configure minimal Django settings
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "test_settings")
++settings.configure(
++    INSTALLED_APPS=["__main__"],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++)
++
++# Initialize Django
++django.setup()
++
++# Define a simple model for testing
++class TestModel(models.Model):
++    name = models.CharField(max_length=100)
++
++# Create the table and insert test data
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(TestModel)
++
++TestModel.objects.bulk_create([TestModel(name=f"Item {i}") for i in range(100)])
++
++# Perform the delete operation
++TestModel.objects.all().delete()
++
++# Check the executed SQL
++with connection.cursor() as cursor:
++    cursor.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='testmodel'")
++    print(cursor.fetchall())
++
++# Drop the table after testing
++with connection.schema_editor() as schema_editor:
++    schema_editor.delete_model(TestModel)

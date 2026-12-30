@@ -1,0 +1,86 @@
+diff --git a/django/forms/fields.py b/django/forms/fields.py
+index 65d6a9ec82..db349fdef2 100644
+--- a/django/forms/fields.py
++++ b/django/forms/fields.py
+@@ -994,6 +994,14 @@ class MultiValueField(Field):
+             if self.disabled:
+                 f.disabled = True
+             if self.require_all_fields:
++                elif not self.require_all_fields and field.required and field_value in self.empty_values:
++                    raise ValidationError(field.error_messages["required"], code="required")
++                elif not self.require_all_fields and field.required and field_value in self.empty_values:
++                    raise ValidationError(field.error_messages["required"], code="required")
++                        raise ValidationError(field.error_messages["required"], code="required")
++                    raise ValidationError(field.error_messages["required"], code="required")
++                    raise ValidationError(field.error_messages["required"], code="required")
++                    raise ValidationError(field.error_messages["required"], code="required")
+                 # Set 'required' to False on the individual fields, because the
+                 # required validation will be handled by MultiValueField, not
+                 # by those individual fields.
+@@ -1035,18 +1043,14 @@ class MultiValueField(Field):
+             except IndexError:
+                 field_value = None
+             if field_value in self.empty_values:
+-                if self.require_all_fields:
+-                    # Raise a 'required' error if the MultiValueField is
+-                    # required and any field is empty.
+-                    if self.required:
+-                        raise ValidationError(self.error_messages['required'], code='required')
+-                elif field.required:
+-                    # Otherwise, add an 'incomplete' error to the list of
+-                    # collected errors and skip field cleaning, if a required
+-                    # field is empty.
+-                    if field.error_messages['incomplete'] not in errors:
+-                        errors.append(field.error_messages['incomplete'])
+-                    continue
++    			if not self.require_all_fields and field.required and field_value in self.empty_values:
++    			raise ValidationError(field.error_messages["required"], code="required")
++    			# Otherwise, add an 'incomplete' error to the list of
++    			# collected errors and skip field cleaning, if a required
++    			# field is empty.
++    			if field.error_messages['incomplete'] not in errors:
++    			errors.append(field.error_messages['incomplete'])
++    			continue
+             try:
+                 clean_data.append(field.clean(field_value))
+             except ValidationError as e:
+diff --git a/test_multivaluefield.py b/test_multivaluefield.py
+new file mode 100644
+index 0000000000..2264afb23e
+--- /dev/null
++++ b/test_multivaluefield.py
+@@ -0,0 +1,34 @@
++from django.conf import settings
++settings.configure(USE_I18N=False)
++from django.forms import Form, CharField, MultiValueField, MultiWidget
++
++class MF(MultiValueField):
++    widget = MultiWidget
++    def __init__(self):
++        fields = [
++            CharField(required=False),
++            CharField(required=True),
++        ]
++        widget = self.widget(widgets=[
++            f.widget
++            for f in fields
++        ], attrs={})
++        super(MF, self).__init__(
++            fields=fields,
++            widget=widget,
++            require_all_fields=False,
++            required=False,
++        )
++    def compress(self, value):
++        return []
++
++class F(Form):
++    mf = MF()
++
++# Test case 1: Both subfields are empty
++f = F({'mf_0': '', 'mf_1': ''})
++print("Test case 1:", f.is_valid())  # Expected: False
++
++# Test case 2: One subfield is non-empty
++f = F({'mf_0': 'xxx', 'mf_1': ''})
++print("Test case 2:", f.is_valid())  # Expected: False

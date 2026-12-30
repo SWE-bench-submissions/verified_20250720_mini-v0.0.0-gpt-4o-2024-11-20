@@ -1,0 +1,190 @@
+diff --git a/db.sqlite3 b/db.sqlite3
+new file mode 100644
+index 0000000000..96cb89edb0
+Binary files /dev/null and b/db.sqlite3 differ
+diff --git a/django/db/models/functions/datetime.py b/django/db/models/functions/datetime.py
+index b6594b043b..ab0298d95f 100644
+--- a/django/db/models/functions/datetime.py
++++ b/django/db/models/functions/datetime.py
+@@ -292,7 +292,7 @@ class TruncDate(TruncBase):
+     def as_sql(self, compiler, connection):
+         # Cast to date rather than truncate to date.
+         lhs, lhs_params = compiler.compile(self.lhs)
+-        tzname = timezone.get_current_timezone_name() if settings.USE_TZ else None
++        tzname = self.tzinfo.tzname(None) if self.tzinfo else (timezone.get_current_timezone_name() if settings.USE_TZ else None)
+         sql = connection.ops.datetime_cast_date_sql(lhs, tzname)
+         return sql, lhs_params
+ 
+@@ -305,7 +305,7 @@ class TruncTime(TruncBase):
+     def as_sql(self, compiler, connection):
+         # Cast to time rather than truncate to time.
+         lhs, lhs_params = compiler.compile(self.lhs)
+-        tzname = timezone.get_current_timezone_name() if settings.USE_TZ else None
++        tzname = self.tzinfo.tzname(None) if self.tzinfo else (timezone.get_current_timezone_name() if settings.USE_TZ else None)
+         sql = connection.ops.datetime_cast_time_sql(lhs, tzname)
+         return sql, lhs_params
+ 
+diff --git a/migrations/__init__.py b/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..9159662c7f
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,22 @@
++import os
++
++BASE_DIR = os.path.dirname(os.path.abspath(__file__))
++
++SECRET_KEY = 'test_secret_key'
++
++DEBUG = True
++
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    '__main__',  # For the test model
++]
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
++    }
++}
++
++USE_TZ = True
+diff --git a/test_tzinfo_fix.py b/test_tzinfo_fix.py
+new file mode 100644
+index 0000000000..4b624be182
+--- /dev/null
++++ b/test_tzinfo_fix.py
+@@ -0,0 +1,127 @@
++import django
++from django.db import migrations, models
++from django.core.management import call_command
++from django.db import models
++from django.db.models.functions import TruncDate, TruncTime
++from django.db.models import Count
++from django.utils.timezone import make_aware
++import pytz
++from django.apps import AppConfig
++
++operations = [
++        migrations.CreateModel(
++            name="TimeSlots",
++            fields=[
++                ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
++                ("start_at", models.DateTimeField()),
++            ],
++        ),
++    ]
++import sys
++SECRET_KEY="test_secret_key",
++DEBUG=True,
++INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth", "__main__"],
++DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": os.path.join(
++USE_TZ=True,
++
++SECRET_KEY="test_secret_key",
++DEBUG=True,
++INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth", "__main__"],
++DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": os.path.join(
++USE_TZ=True,
++
++SECRET_KEY="test_secret_key",
++DEBUG=True,
++INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth", "__main__"],
++DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": os.path.join(
++USE_TZ=True,
++
++
++initial=True
++dependencies=[]
++operations=[
++migrations.CreateModel(
++name="TimeSlots",
++fields=[
++],
++]
++
++name="__main__"
++
++initial=True
++dependencies=[]
++operations=[
++migrations.CreateModel(
++name="TimeSlots",
++fields=[
++],
++]
++
++SECRET_KEY="test_secret_key",
++DEBUG=True,
++INSTALLED_APPS=["django.contrib.contenttypes", "django.contrib.auth", "__main__"],
++DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": os.path.join(
++USE_TZ=True,
++
++
++
++
++# Set up Django environment
++
++
++# Define a test model
++
++# Create a test database entry
++
++# Test the TruncDate and TruncTime with tzinfo
++report_date=(
++report_time=(
++
++    )
++import os
++from django.conf import settings
++
++if not settings.configured:
++    settings.configure(
++        BASE_DIR=os.path.dirname(os.path.abspath(__file__)),
++        SECRET_KEY="test_secret_key",
++        DEBUG=True,
++        INSTALLED_APPS=[
++            "django.contrib.contenttypes",
++            "django.contrib.auth",
++            "__main__",
++        ],
++        DATABASES={
++            "default": {
++                "ENGINE": "django.db.backends.sqlite3",
++                "NAME": os.path.join(os.path.dirname(os.path.abspath(__file__)), "db.sqlite3"),
++            }
++        },
++        USE_TZ=True,
++    )
++
++django.setup()
++
++operations = [
++        migrations.CreateModel(
++            name="TimeSlots",
++            fields=[
++                ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
++                ("start_at", models.DateTimeField()),
++            ],
++        ),
++    ]
++class Migration(migrations.Migration):
++    initial = True
++
++    dependencies = []
++
++operations = [
++        migrations.CreateModel(
++            name="TimeSlots",
++            fields=[
++                ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
++                ("start_at", models.DateTimeField()),
++            ],
++        ),
++    ]

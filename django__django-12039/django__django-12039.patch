@@ -1,0 +1,29 @@
+diff --git a/test_create_index.py b/test_create_index.py
+new file mode 100644
+index 0000000000..0ab8b853cb
+--- /dev/null
++++ b/test_create_index.py
+@@ -0,0 +1,23 @@
++from django.db.backends.base.schema import BaseDatabaseSchemaEditor
++from django.db.backends.ddl_references import Columns
++
++class MockConnection:
++    features = type('Features', (), {'can_rollback_ddl': True})
++
++class MockSchemaEditor(BaseDatabaseSchemaEditor):
++    sql_create_index = "CREATE INDEX %(name)s ON %(table)s (%(columns)s)%(extra)s%(condition)s"
++
++connection = MockConnection()
++editor = MockSchemaEditor(connection)
++
++# Test case: Index with descending order
++columns = Columns(None, ['name'], lambda x: f'"{x}"', col_suffixes=[' DESC'])
++print(str(columns))  # Expected: '"name" DESC'
++
++# Test case: Index with opclasses
++columns = Columns(None, ['name'], lambda x: f'"{x}"', col_suffixes=[' text_pattern_ops'])
++print(str(columns))  # Expected: '"name" text_pattern_ops'
++
++# Test case: Index with no suffix
++columns = Columns(None, ['name'], lambda x: f'"{x}"', col_suffixes=[''])
++print(str(columns))  # Expected: '"name"'

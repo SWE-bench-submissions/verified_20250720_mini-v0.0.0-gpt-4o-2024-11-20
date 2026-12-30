@@ -1,0 +1,57 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 794e0faae7..e011dc42e3 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -457,6 +457,8 @@ class QuerySet:
+         # trickier so it's not done yet.
+         assert batch_size is None or batch_size > 0
+         # Check that the parents share the same concrete model with the our
++        max_batch_size = connections[self.db].ops.bulk_batch_size(["pk"], objs)
++        batch_size = min(batch_size, max_batch_size) if batch_size else max_batch_size
+         # model to detect the inheritance pattern ConcreteGrandParent ->
+         # MultiTableParent -> ProxyChild. Simply checking self.model._meta.proxy
+         # would not identify that case as involving multiple tables.
+diff --git a/test_bulk_create.py b/test_bulk_create.py
+new file mode 100644
+index 0000000000..9d00b52af0
+--- /dev/null
++++ b/test_bulk_create.py
+@@ -0,0 +1,18 @@
++from django.db import models, connection
++
++# Define a simple model for testing
++class TestModel(models.Model):
++    name = models.CharField(max_length=100)
++
++# Test the bulk_create method
++def test_bulk_create():
++    objs = [TestModel(name=f"Object {i}") for i in range(1000)]
++    batch_size = 500  # Example batch size
++    with connection.cursor() as cursor:
++        # Clear the table before testing
++        cursor.execute("DELETE FROM test_bulk_create_testmodel")
++    TestModel.objects.bulk_create(objs, batch_size=batch_size)
++    print("Bulk create test completed successfully.")
++
++if __name__ == "__main__":
++    test_bulk_create()
+diff --git a/tests/runtests.py b/tests/runtests.py
+index 293396f96c..3a49a6ea5a 100755
+--- a/tests/runtests.py
++++ b/tests/runtests.py
+@@ -64,6 +64,7 @@ SUBDIRS_TO_SKIP = [
+ ]
+ 
+ ALWAYS_INSTALLED_APPS = [
++    'tests.bulk_create',
+     'django.contrib.contenttypes',
+     'django.contrib.auth',
+     'django.contrib.sites',
+@@ -146,6 +147,7 @@ def setup(verbosity, test_labels, parallel, start_at, start_after):
+ 
+     # Redirect some settings for the duration of these tests.
+     settings.INSTALLED_APPS = ALWAYS_INSTALLED_APPS
++    'tests.bulk_create',
+     settings.ROOT_URLCONF = 'urls'
+     settings.STATIC_URL = '/static/'
+     settings.STATIC_ROOT = os.path.join(TMPDIR, 'static')

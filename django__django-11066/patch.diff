@@ -1,0 +1,97 @@
+diff --git a/apply_migrations.py b/apply_migrations.py
+new file mode 100644
+index 0000000000..73814e52bb
+--- /dev/null
++++ b/apply_migrations.py
+@@ -0,0 +1,10 @@
++import os
++import django
++from django.conf import settings
++from django.core.management import call_command
++
++if not settings.configured:
++    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'tests.auth_tests.settings')
++    django.setup()
++
++call_command('migrate', '--noinput')
+diff --git a/django/contrib/contenttypes/management/__init__.py b/django/contrib/contenttypes/management/__init__.py
+index 2b5f688136..563cba2fdf 100644
+--- a/django/contrib/contenttypes/management/__init__.py
++++ b/django/contrib/contenttypes/management/__init__.py
+@@ -24,7 +24,7 @@ class RenameContentType(migrations.RunPython):
+             content_type.model = new_model
+             try:
+                 with transaction.atomic(using=db):
+-                    content_type.save(update_fields={'model'})
++                    content_type.save(using=db, update_fields={'model'})
+             except IntegrityError:
+                 # Gracefully fallback if a stale content type causes a
+                 # conflict as remove_stale_contenttypes will take care of
+diff --git a/tests/auth_tests/apps.py b/tests/auth_tests/apps.py
+new file mode 100644
+index 0000000000..d715beb5ae
+--- /dev/null
++++ b/tests/auth_tests/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class AuthTestsConfig(AppConfig):
++    name = 'tests.auth_tests'
+diff --git a/tests/auth_tests/settings.py b/tests/auth_tests/settings.py
+index 9fd71dfe87..81bcfda191 100644
+--- a/tests/auth_tests/settings.py
++++ b/tests/auth_tests/settings.py
+@@ -1,3 +1,4 @@
++DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
+ import os
+ 
+ AUTH_MIDDLEWARE = [
+@@ -16,3 +17,7 @@ AUTH_TEMPLATES = [{
+         ],
+     },
+ }]
++SECRET_KEY = 'temporary_secret_key'
++INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.auth']
++INSTALLED_APPS += ['django.contrib.sessions', 'django.contrib.messages']
++INSTALLED_APPS += ['tests.auth_tests']
+diff --git a/tests/migrations/apps.py b/tests/migrations/apps.py
+new file mode 100644
+index 0000000000..e09a1765ab
+--- /dev/null
++++ b/tests/migrations/apps.py
+@@ -0,0 +1,4 @@
++from django.apps import AppConfig
++
++class MigrationsConfig(AppConfig):
++    name = 'migrations'
+diff --git a/tests/migrations/models.py b/tests/migrations/models.py
+index 440aa582d6..60ba68581d 100644
+--- a/tests/migrations/models.py
++++ b/tests/migrations/models.py
+@@ -7,10 +7,17 @@ class CustomModelBase(models.base.ModelBase):
+ 
+ 
+ class ModelWithCustomBase(models.Model, metaclass=CustomModelBase):
++    class Meta:
++        app_label = 'tests_migrations'
+     pass
+ 
+ 
+ class UnicodeModel(models.Model):
++    class Meta:
++        app_label = 'tests.auth_tests'
++        app_label = 'tests.auth_tests'
++        app_label = 'auth_tests'
++        app_label = 'auth_tests'
+     title = models.CharField('ÚÑÍ¢ÓÐÉ', max_length=20, default='“Ðjáñgó”')
+ 
+     class Meta:
+diff --git a/tests/migrations/test_operations.py b/tests/migrations/test_operations.py
+index 3b2129a933..6158de0f23 100644
+--- a/tests/migrations/test_operations.py
++++ b/tests/migrations/test_operations.py
+@@ -1,3 +1,4 @@
++import django; django.setup()
+ from django.core.exceptions import FieldDoesNotExist
+ from django.db import connection, migrations, models, transaction
+ from django.db.migrations.migration import Migration

@@ -1,0 +1,47 @@
+diff --git a/sklearn/feature_extraction/text.py b/sklearn/feature_extraction/text.py
+index 9b1ebd632..d3b86ba2a 100644
+--- a/sklearn/feature_extraction/text.py
++++ b/sklearn/feature_extraction/text.py
+@@ -488,6 +488,7 @@ class HashingVectorizer(BaseEstimator, VectorizerMixin, TransformerMixin):
+         self.alternate_sign = alternate_sign
+         self.non_negative = non_negative
+         self.dtype = dtype
++        if vocabulary is not None: self._validate_vocabulary()
+ 
+     def partial_fit(self, X, y=None):
+         """Does nothing: this transformer is stateless.
+@@ -738,6 +739,7 @@ class CountVectorizer(BaseEstimator, VectorizerMixin):
+         self.vocabulary = vocabulary
+         self.binary = binary
+         self.dtype = dtype
++        if vocabulary is not None: self._validate_vocabulary()
+ 
+     def _sort_features(self, X, vocabulary):
+         """Sort features by name
+@@ -993,6 +995,8 @@ class CountVectorizer(BaseEstimator, VectorizerMixin):
+ 
+     def get_feature_names(self):
+         """Array mapping from feature integer indices to feature name"""
++        if getattr(self, "fixed_vocabulary_", False):
++            return [t for t, i in sorted(six.iteritems(self.vocabulary_), key=itemgetter(1))]
+         self._check_vocabulary()
+ 
+         return [t for t, i in sorted(six.iteritems(self.vocabulary_),
+diff --git a/test_get_feature_names.py b/test_get_feature_names.py
+new file mode 100644
+index 000000000..ddc9795e2
+--- /dev/null
++++ b/test_get_feature_names.py
+@@ -0,0 +1,12 @@
++from sklearn.feature_extraction.text import CountVectorizer
++
++# Test case: Providing a fixed vocabulary
++vocabulary = ['and', 'document', 'first', 'is', 'one', 'second', 'the', 'third', 'this']
++vectorizer = CountVectorizer(vocabulary=vocabulary)
++
++# Attempt to call get_feature_names without fitting
++try:
++    feature_names = vectorizer.get_feature_names()
++    print("Feature names:", feature_names)
++except Exception as e:
++    print("Error:", e)

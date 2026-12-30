@@ -1,0 +1,40 @@
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 00000000..c1ac76f7
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,8 @@
++import xarray as xr
++
++# Reproduce the issue described in the PR
++try:
++    result = xr.where(xr.DataArray([1, 2, 3]) > 0, 1, 0, keep_attrs=True)
++    print("Test passed. Result:", result)
++except Exception as e:
++    print("Test failed. Error:", e)
+diff --git a/xarray/core/merge.py b/xarray/core/merge.py
+index b428d4ae..69a78d23 100644
+--- a/xarray/core/merge.py
++++ b/xarray/core/merge.py
+@@ -602,8 +602,21 @@ def assert_valid_explicit_coords(variables, dims, explicit_coords):
+ 
+ 
+ def merge_attrs(variable_attrs, combine_attrs, context=None):
++    print("DEBUG: variable_attrs =", variable_attrs, "combine_attrs =", combine_attrs, "context =", context)
+     """Combine attributes from different variables according to combine_attrs"""
+     if not variable_attrs:
++        if not variable_attrs or all(attrs == {} for attrs in variable_attrs):
++            return {}
++        if all(not attrs for attrs in variable_attrs):
++            return {}
++        if not variable_attrs or all(not attrs for attrs in variable_attrs):
++            return {}
++        if not all(isinstance(attrs, dict) for attrs in variable_attrs):
++            return {}
++        if all(not isinstance(attrs, dict) for attrs in variable_attrs):
++            return {}
++    if all(not isinstance(attrs, dict) for attrs in variable_attrs):
++        return {}
+         # no attributes to merge
+         return None
+ 
