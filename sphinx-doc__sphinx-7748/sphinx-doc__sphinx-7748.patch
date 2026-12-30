@@ -1,0 +1,113 @@
+diff --git a/copied_settings.py b/copied_settings.py
+new file mode 100644
+index 0000000000..e80557febd
+--- /dev/null
++++ b/copied_settings.py
+@@ -0,0 +1,31 @@
++import os.path
++from pathlib import Path
++
++TEST_ROOT = os.path.dirname(__file__)
++
++TEST_SETTINGS = {
++    'MEDIA_URL': 'media/',
++    'STATIC_URL': 'static/',
++    'MEDIA_ROOT': os.path.join(TEST_ROOT, 'project', 'site_media', 'media'),
++    'STATIC_ROOT': os.path.join(TEST_ROOT, 'project', 'site_media', 'static'),
++    'STATICFILES_DIRS': [
++        os.path.join(TEST_ROOT, 'project', 'documents'),
++        ('prefix', os.path.join(TEST_ROOT, 'project', 'prefixed')),
++        Path(TEST_ROOT) / 'project' / 'pathlib',
++    ],
++    'STATICFILES_FINDERS': [
++        'django.contrib.staticfiles.finders.FileSystemFinder',
++        'django.contrib.staticfiles.finders.AppDirectoriesFinder',
++        'django.contrib.staticfiles.finders.DefaultStorageFinder',
++    ],
++    'INSTALLED_APPS': [
++        'django.contrib.staticfiles',
++        'staticfiles_tests',
++        'staticfiles_tests.apps.test',
++        'staticfiles_tests.apps.no_label',
++    ],
++    # In particular, AuthenticationMiddleware can't be used because
++    # contrib.auth isn't in INSTALLED_APPS.
++    'MIDDLEWARE': [],
++}
++print('Settings file test')
+diff --git a/django/contrib/admin/helpers.py b/django/contrib/admin/helpers.py
+index dd154f72ee..35108cc359 100644
+--- a/django/contrib/admin/helpers.py
++++ b/django/contrib/admin/helpers.py
+@@ -209,7 +209,7 @@ class AdminReadonlyField:
+             remote_field.model._meta.model_name,
+         )
+         try:
+-            url = reverse(url_name, args=[quote(remote_obj.pk)])
++            url = reverse(url_name, args=[quote(remote_obj.pk)], current_app=self.model_admin.admin_site.name)
+             return format_html('<a href="{}">{}</a>', url, remote_obj)
+         except NoReverseMatch:
+             return str(remote_obj)
+diff --git a/staticfiles_tests_ls_output.txt b/staticfiles_tests_ls_output.txt
+new file mode 100644
+index 0000000000..3c2b35faba
+--- /dev/null
++++ b/staticfiles_tests_ls_output.txt
+@@ -0,0 +1,19 @@
++total 128
++-rw-r--r-- 1 root root     0 Oct 24  2024 __init__.py
++drwxr-xr-x 2 root root  4096 May 26 03:30 __pycache__
++drwxrwxrwx 1 root root  4096 May 26 03:30 apps
++-rw-r--r-- 1 root root  4509 Oct 24  2024 cases.py
++drwxrwxrwx 8 root root  4096 Oct 24  2024 project
++-rw-r--r-- 1 root root  1066 Oct 24  2024 settings.py
++-rw-r--r-- 1 root root  2686 Oct 24  2024 storage.py
++-rw-r--r-- 1 root root  4199 Oct 24  2024 test_checks.py
++-rw-r--r-- 1 root root  4056 Oct 24  2024 test_finders.py
++-rw-r--r-- 1 root root  1429 Oct 24  2024 test_forms.py
++-rw-r--r-- 1 root root   930 Oct 24  2024 test_handlers.py
++-rw-r--r-- 1 root root  3252 Oct 24  2024 test_liveserver.py
++-rw-r--r-- 1 root root 22579 Oct 24  2024 test_management.py
++-rw-r--r-- 1 root root 29817 Oct 24  2024 test_storage.py
++-rw-r--r-- 1 root root   907 Oct 24  2024 test_templatetags.py
++-rw-r--r-- 1 root root   625 Oct 24  2024 test_utils.py
++-rw-r--r-- 1 root root  1339 Oct 24  2024 test_views.py
++drwxrwxrwx 1 root root  4096 May 26 03:30 urls
+diff --git a/test_logentry_output.txt b/test_logentry_output.txt
+new file mode 100644
+index 0000000000..3a426ca33a
+--- /dev/null
++++ b/test_logentry_output.txt
+@@ -0,0 +1,32 @@
++Traceback (most recent call last):
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/runpy.py", line 194, in _run_module_as_main
++    return _run_code(code, main_globals, None,
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/runpy.py", line 87, in _run_code
++    exec(code, run_globals)
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/unittest/__main__.py", line 18, in <module>
++    main(module=None)
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/unittest/main.py", line 100, in __init__
++    self.parseArgs(argv)
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/unittest/main.py", line 147, in parseArgs
++    self.createTests()
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/unittest/main.py", line 158, in createTests
++    self.test = self.testLoader.loadTestsFromNames(self.testNames,
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/unittest/loader.py", line 220, in loadTestsFromNames
++    suites = [self.loadTestsFromName(name, module) for name in names]
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/unittest/loader.py", line 220, in <listcomp>
++    suites = [self.loadTestsFromName(name, module) for name in names]
++  File "/opt/miniconda3/envs/testbed/lib/python3.8/unittest/loader.py", line 154, in loadTestsFromName
++    module = __import__(module_name)
++  File "/testbed/tests/admin_utils/test_logentry.py", line 4, in <module>
++    from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
++  File "/testbed/django/contrib/admin/models.py", line 5, in <module>
++    from django.contrib.contenttypes.models import ContentType
++  File "/testbed/django/contrib/contenttypes/models.py", line 133, in <module>
++    class ContentType(models.Model):
++  File "/testbed/django/db/models/base.py", line 108, in __new__
++    app_config = apps.get_containing_app_config(module)
++  File "/testbed/django/apps/registry.py", line 253, in get_containing_app_config
++    self.check_apps_ready()
++  File "/testbed/django/apps/registry.py", line 136, in check_apps_ready
++    raise AppRegistryNotReady("Apps aren't loaded yet.")
++django.core.exceptions.AppRegistryNotReady: Apps aren't loaded yet.

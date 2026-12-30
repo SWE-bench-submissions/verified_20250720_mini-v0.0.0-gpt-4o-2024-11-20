@@ -1,0 +1,42 @@
+diff --git a/sklearn/ensemble/voting.py b/sklearn/ensemble/voting.py
+index 7afa7180c..45c916d4a 100644
+--- a/sklearn/ensemble/voting.py
++++ b/sklearn/ensemble/voting.py
+@@ -78,6 +78,7 @@ class _BaseVoting(_BaseComposition, TransformerMixin):
+ 
+         if sample_weight is not None:
+             for name, step in self.estimators:
++                if step is None: continue
+                 if not has_fit_parameter(step, 'sample_weight'):
+                     raise ValueError('Underlying estimator \'%s\' does not'
+                                      ' support sample weights.' % name)
+diff --git a/test_voting_classifier.py b/test_voting_classifier.py
+new file mode 100644
+index 000000000..1a7d54472
+--- /dev/null
++++ b/test_voting_classifier.py
+@@ -0,0 +1,24 @@
++import numpy as np
++from sklearn.datasets import load_iris
++from sklearn.ensemble import VotingClassifier
++from sklearn.linear_model import LogisticRegression
++from sklearn.ensemble import RandomForestClassifier
++
++# Load dataset
++X, y = load_iris(return_X_y=True)
++
++# Create a VotingClassifier
++voter = VotingClassifier(
++    estimators=[('lr', LogisticRegression()), ('rf', RandomForestClassifier())]
++)
++
++# Fit with sample weights
++voter.fit(X, y, sample_weight=np.ones(y.shape))
++
++# Set one estimator to None and fit again
++voter.set_params(lr=None)
++try:
++    voter.fit(X, y, sample_weight=np.ones(y.shape))
++    print("Test passed: No error when fitting with None estimator and sample weights.")
++except AttributeError as e:
++    print(f"Test failed: {e}")

@@ -1,0 +1,54 @@
+diff --git a/sympy/physics/quantum/dagger.py b/sympy/physics/quantum/dagger.py
+index 17da3cfd2c..3891461c34 100644
+--- a/sympy/physics/quantum/dagger.py
++++ b/sympy/physics/quantum/dagger.py
+@@ -11,6 +11,10 @@
+ 
+ 
+ class Dagger(adjoint):
++    def __mul__(self, other):
++        if type(other).__name__ == "IdentityOperator":
++            return self
++        return Mul(self, other)
+     """General Hermitian conjugate operation.
+ 
+     Take the Hermetian conjugate of an argument [1]_. For matrices this
+@@ -77,6 +81,9 @@ class Dagger(adjoint):
+     """
+ 
+     def __new__(cls, arg):
++        if type(arg).__name__ == "IdentityOperator":
++            IdentityOperator = __import__("sympy.physics.quantum.operator", fromlist=["IdentityOperator"]).IdentityOperator
++            return arg
+         if hasattr(arg, 'adjoint'):
+             obj = arg.adjoint()
+         elif hasattr(arg, 'conjugate') and hasattr(arg, 'transpose'):
+diff --git a/sympy/physics/quantum/operator.py b/sympy/physics/quantum/operator.py
+index 306bfee64f..2a42b300fe 100644
+--- a/sympy/physics/quantum/operator.py
++++ b/sympy/physics/quantum/operator.py
+@@ -308,6 +308,8 @@ def _print_contents_latex(self, printer, *args):
+     def __mul__(self, other):
+ 
+         if isinstance(other, Operator):
++            if isinstance(other, Dagger):
++                return other
+             return other
+ 
+         return Mul(self, other)
+diff --git a/test_dagger_identity.py b/test_dagger_identity.py
+new file mode 100644
+index 0000000000..f05c23e01e
+--- /dev/null
++++ b/test_dagger_identity.py
+@@ -0,0 +1,10 @@
++from sympy.physics.quantum.dagger import Dagger
++from sympy.physics.quantum.operator import Operator, IdentityOperator
++
++# Define operators
++A = Operator('A')
++Identity = IdentityOperator()
++
++# Test cases
++print(A * Identity)  # Should print A
++print(Dagger(A) * Identity)  # Should print Dagger(A), not Dagger(A) * Identity

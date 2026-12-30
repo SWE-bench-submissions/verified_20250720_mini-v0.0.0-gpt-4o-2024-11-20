@@ -1,0 +1,67 @@
+diff --git a/test_weighted_mean.py b/test_weighted_mean.py
+new file mode 100644
+index 00000000..59c284a9
+--- /dev/null
++++ b/test_weighted_mean.py
+@@ -0,0 +1,9 @@
++import numpy as np
++import xarray as xr
++
++# Reproducing the issue
++dta = xr.DataArray([1., 1., 1.])
++wgt = xr.DataArray(np.array([1, 1, 0], dtype=np.bool_))
++
++result = dta.weighted(wgt).mean()
++print("Result:", result.values)
+diff --git a/xarray/core/weighted.py b/xarray/core/weighted.py
+index 996d2e4c..aa5a34d1 100644
+--- a/xarray/core/weighted.py
++++ b/xarray/core/weighted.py
+@@ -107,7 +107,7 @@ class Weighted:
+             )
+ 
+         self.obj = obj
+-        self.weights = weights
++        weights = weights
+ 
+     @staticmethod
+     def _reduce(
+@@ -141,8 +141,11 @@ class Weighted:
+ 
+         # we need to mask data values that are nan; else the weights are wrong
+         mask = da.notnull()
++        weights = self.weights.astype(float)
+ 
+-        sum_of_weights = self._reduce(mask, self.weights, dim=dim, skipna=False)
++        weights = self.weights.astype(float)
++        sum_of_weights = self._reduce(mask, weights, dim=dim, skipna=False)
++        weights = weights * 1.0
+ 
+         # 0-weights are not valid
+         valid_weights = sum_of_weights != 0.0
+@@ -150,6 +153,7 @@ class Weighted:
+         return sum_of_weights.where(valid_weights)
+ 
+     def _weighted_sum(
++        weights = self.weights.astype(float)
+         self,
+         da: "DataArray",
+         dim: Optional[Union[Hashable, Iterable[Hashable]]] = None,
+@@ -157,7 +161,7 @@ class Weighted:
+     ) -> "DataArray":
+         """Reduce a DataArray by a by a weighted ``sum`` along some dimension(s)."""
+ 
+-        return self._reduce(da, self.weights, dim=dim, skipna=skipna)
++        return self._reduce(da, weights, dim=dim, skipna=skipna)
+ 
+     def _weighted_mean(
+         self,
+@@ -213,7 +217,7 @@ class Weighted:
+         """provide a nice str repr of our Weighted object"""
+ 
+         klass = self.__class__.__name__
+-        weight_dims = ", ".join(self.weights.dims)
++        weight_dims = ", ".join(weights.dims)
+         return f"{klass} with weights along dimensions: {weight_dims}"
+ 
+ 

@@ -1,0 +1,42 @@
+diff --git a/sklearn/metrics/cluster/supervised.py b/sklearn/metrics/cluster/supervised.py
+index a987778ae..9bcca75a2 100644
+--- a/sklearn/metrics/cluster/supervised.py
++++ b/sklearn/metrics/cluster/supervised.py
+@@ -856,7 +856,7 @@ def fowlkes_mallows_score(labels_true, labels_pred, sparse=False):
+     tk = np.dot(c.data, c.data) - n_samples
+     pk = np.sum(np.asarray(c.sum(axis=0)).ravel() ** 2) - n_samples
+     qk = np.sum(np.asarray(c.sum(axis=1)).ravel() ** 2) - n_samples
+-    return tk / np.sqrt(pk * qk) if tk != 0. else 0.
++    return np.sqrt(tk / pk) * np.sqrt(tk / qk) if tk != 0. else 0.
+ 
+ 
+ def entropy(labels):
+diff --git a/test_fowlkes_mallows.py b/test_fowlkes_mallows.py
+new file mode 100644
+index 000000000..648e45210
+--- /dev/null
++++ b/test_fowlkes_mallows.py
+@@ -0,0 +1,23 @@
++import numpy as np
++from sklearn.metrics.cluster import fowlkes_mallows_score
++
++# Simulate large pk and qk values
++labels_true = np.array([0] * 100000 + [1] * 100000)
++labels_pred = np.array([0] * 50000 + [1] * 50000 + [0] * 50000 + [1] * 50000)
++
++# Calculate Fowlkes-Mallows score
++try:
++    score = fowlkes_mallows_score(labels_true, labels_pred)
++    print("Fowlkes-Mallows Score:", score)
++except Exception as e:
++    print("Error:", e)
++
++# Edge case: All labels are the same
++labels_true = np.array([0] * 1000)
++labels_pred = np.array([0] * 1000)
++print("Edge Case - All Same Labels:", fowlkes_mallows_score(labels_true, labels_pred))
++
++# Edge case: Completely different labels
++labels_true = np.array([0] * 500 + [1] * 500)
++labels_pred = np.array([1] * 500 + [0] * 500)
++print("Edge Case - Completely Different Labels:", fowlkes_mallows_score(labels_true, labels_pred))

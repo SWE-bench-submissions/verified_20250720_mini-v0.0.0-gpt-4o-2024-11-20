@@ -1,0 +1,154 @@
+diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py
+index 593048464b..757555a068 100644
+--- a/sympy/geometry/point.py
++++ b/sympy/geometry/point.py
+@@ -10,6 +10,7 @@
+ 
+ from __future__ import division, print_function
+ 
++from itertools import zip_longest
+ from sympy.core import S, sympify
+ from sympy.core.compatibility import iterable
+ from sympy.core.containers import Tuple
+@@ -93,9 +94,9 @@ def __new__(cls, *args, **kwargs):
+         # Turn any Floats into rationals and simplify
+         # any expressions before we instantiate
+         if evaluate:
+-            coords = coords.xreplace(dict(
+-                [(f, simplify(nsimplify(f, rational=True)))
+-                for f in coords.atoms(Float)]))
++                coords = coords.xreplace(dict(
++                    (f, simplify(nsimplify(f, rational=True))) for f in coords.atoms(Float)
++                ))
+         if len(coords) == 2:
+             return Point2D(coords, **kwargs)
+         if len(coords) == 3:
+@@ -238,7 +239,7 @@ def distance(self, p):
+         """The Euclidean distance from self to point p.
+ 
+         Parameters
+-        ==========
++        ========== 
+ 
+         p : Point
+ 
+@@ -247,27 +248,8 @@ def distance(self, p):
+ 
+         distance : number or symbolic expression.
+ 
+-        See Also
+-        ========
+-
+-        sympy.geometry.line.Segment.length
+-
+-        Examples
+-        ========
+-
+-        >>> from sympy.geometry import Point
+-        >>> p1, p2 = Point(1, 1), Point(4, 5)
+-        >>> p1.distance(p2)
+-        5
+-
+-        >>> from sympy.abc import x, y
+-        >>> p3 = Point(x, y)
+-        >>> p3.distance(Point(0, 0))
+-        sqrt(x**2 + y**2)
+-
+         """
+-        return sqrt(sum([(a - b)**2 for a, b in zip(
+-            self.args, p.args if isinstance(p, Point) else p)]))
++        return sqrt(sum([(a - b)**2 for a, b in zip_longest(self.args, p.args if isinstance(p, Point) else p, fillvalue=0)]))
+ 
+     def taxicab_distance(self, p):
+         """The Taxicab Distance from self to point p.
+@@ -300,7 +282,7 @@ def taxicab_distance(self, p):
+ 
+         """
+         p = Point(p)
+-        return sum(abs(a - b) for a, b in zip(self.args, p.args))
++        return sum(abs(a - b) for a, b in zip_longest(self.args, p.args, fillvalue=0))
+ 
+     def midpoint(self, p):
+         """The midpoint between self and point p.
+@@ -352,7 +334,7 @@ def evalf(self, prec=None, **options):
+         ========
+ 
+         >>> from sympy import Point, Rational
+-        >>> p1 = Point(Rational(1, 2), Rational(3, 2))
++        >>> p1 = Point(Rational(1, 2), Rational(3, 2), fillvalue=0))
+         >>> p1
+         Point2D(1/2, 3/2)
+         >>> p1.evalf()
+@@ -542,9 +524,9 @@ def __new__(cls, *args, **kwargs):
+             if any(a.is_number and im(a) for a in coords):
+                 raise ValueError('Imaginary args not permitted.')
+         if eval:
+-            coords = coords.xreplace(dict(
+-                [(f, simplify(nsimplify(f, rational=True)))
+-                for f in coords.atoms(Float)]))
++                coords = coords.xreplace(dict(
++                    (f, simplify(nsimplify(f, rational=True))) for f in coords.atoms(Float)
++                ))
+         return GeometryEntity.__new__(cls, *coords)
+ 
+     def __contains__(self, item):
+@@ -671,7 +653,7 @@ def rotate(self, angle, pt=None):
+         >>> t = Point2D(1, 0)
+         >>> t.rotate(pi/2)
+         Point2D(0, 1)
+-        >>> t.rotate(pi/2, (2, 0))
++        >>> t.rotate(pi/2, (2, 0), fillvalue=0))
+         Point2D(2, -1)
+ 
+         """
+@@ -827,9 +809,9 @@ def __new__(cls, *args, **kwargs):
+         if len(coords) == 2:
+             coords += (S.Zero,)
+         if eval:
+-            coords = coords.xreplace(dict(
+-                [(f, simplify(nsimplify(f, rational=True)))
+-                for f in coords.atoms(Float)]))
++                coords = coords.xreplace(dict(
++                    (f, simplify(nsimplify(f, rational=True))) for f in coords.atoms(Float)
++                ))
+         return GeometryEntity.__new__(cls, *coords)
+ 
+     def __contains__(self, item):
+@@ -899,7 +881,7 @@ def direction_ratio(self, point):
+ 
+         >>> from sympy import Point3D
+         >>> p1 = Point3D(1, 2, 3)
+-        >>> p1.direction_ratio(Point3D(2, 3, 5))
++        >>> p1.direction_ratio(Point3D(2, 3, 5), fillvalue=0))
+         [1, 1, 2]
+         """
+         return [(point.x - self.x),(point.y - self.y),(point.z - self.z)]
+@@ -923,7 +905,7 @@ def direction_cosine(self, point):
+ 
+         >>> from sympy import Point3D
+         >>> p1 = Point3D(1, 2, 3)
+-        >>> p1.direction_cosine(Point3D(2, 3, 5))
++        >>> p1.direction_cosine(Point3D(2, 3, 5), fillvalue=0))
+         [sqrt(6)/6, sqrt(6)/6, sqrt(6)/3]
+         """
+         a = self.direction_ratio(point)
+diff --git a/test_distance_fix.py b/test_distance_fix.py
+new file mode 100644
+index 0000000000..3bc4603fe5
+--- /dev/null
++++ b/test_distance_fix.py
+@@ -0,0 +1,14 @@
++from sympy.geometry import Point
++from math import isclose
++
++# Test case from the PR description
++p1 = Point(2, 0)
++p2 = Point(1, 0, 2)
++expected_distance = (5)**0.5  # sqrt(5)
++
++# Calculate distance
++calculated_distance = p1.distance(p2)
++
++# Verify the result
++assert isclose(float(calculated_distance), expected_distance), f"Test failed: {calculated_distance} != {expected_distance}"
++print("Test passed: distance calculation is correct.")

@@ -1,0 +1,29 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..c91560916
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,10 @@
++from _pytest._code.code import co_equal
++
++# Simulate the evaluation of the compiled code object
++locals_1 = {"key": "value"}
++locals_2 = {"key": "value"}
++try:
++    eval(co_equal, {}, {"__recursioncache_locals_1": locals_1, "__recursioncache_locals_2": locals_2})
++    print("Test passed: No assertion error.")
++except AssertionError as e:
++    print(f"Test failed: {e}")
+diff --git a/src/_pytest/_code/code.py b/src/_pytest/_code/code.py
+index a40b23470..59b241d02 100644
+--- a/src/_pytest/_code/code.py
++++ b/src/_pytest/_code/code.py
+@@ -410,7 +410,7 @@ class Traceback(List[TracebackEntry]):
+ 
+ 
+ co_equal = compile(
+-    "__recursioncache_locals_1 == __recursioncache_locals_2", "?", "eval"
++    "(__recursioncache_locals_1 is __recursioncache_locals_2 or __recursioncache_locals_1 == __recursioncache_locals_2)", "?", "eval"
+ )
+ 
+ 

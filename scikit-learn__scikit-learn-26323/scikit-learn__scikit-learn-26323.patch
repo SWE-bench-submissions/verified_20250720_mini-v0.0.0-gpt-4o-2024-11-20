@@ -1,0 +1,69 @@
+diff --git a/sklearn/feature_selection/_sequential.py b/sklearn/feature_selection/_sequential.py
+index e983c55de..137658364 100644
+--- a/sklearn/feature_selection/_sequential.py
++++ b/sklearn/feature_selection/_sequential.py
+@@ -1,6 +1,7 @@
+ """
+ Sequential feature selection
+ """
++
+ from numbers import Integral, Real
+ 
+ import numpy as np
+@@ -183,10 +184,28 @@ class SequentialFeatureSelector(SelectorMixin, MetaEstimatorMixin, BaseEstimator
+         self.tol = tol
+         self.direction = direction
+         self.scoring = scoring
++        import itertools
++        print("Debug: cv before validation =", cv)
++        if not cv:
++            raise ValueError("The provided cv iterable is empty. Please provide a non-empty iterable of splits.")
++            print("Debug: cv after list conversion =", cv)
++        if len(cv) == 0:
++            raise ValueError(
++                "The provided cv iterable is empty. Please provide a non-empty iterable of splits."
++            )
++        self.cv = cv
+         self.cv = cv
++        raise ValueError(
++            "The provided cv iterable is empty. Please provide a non-empty iterable of splits."
++        )
+         self.n_jobs = n_jobs
+ 
+     def fit(self, X, y=None):
++        print("Debug: self.cv =", self.cv)
++        print(
++            "Debug: self.cv =",
++            list(self.cv) if hasattr(self.cv, "__iter__") else self.cv,
++        )
+         """Learn the features to select from X.
+ 
+         Parameters
+diff --git a/test_sequential_feature_selector.py b/test_sequential_feature_selector.py
+new file mode 100644
+index 000000000..952c20ad7
+--- /dev/null
++++ b/test_sequential_feature_selector.py
+@@ -0,0 +1,22 @@
++from sklearn.datasets import make_classification
++from sklearn.feature_selection import SequentialFeatureSelector
++from sklearn.neighbors import KNeighborsClassifier
++from sklearn.model_selection import LeaveOneGroupOut
++import numpy as np
++
++X, y = make_classification()
++groups = np.zeros_like(y, dtype=int)
++groups[y.size // 2:] = 1
++
++cv = LeaveOneGroupOut()
++splits = list(cv.split(X, y, groups=groups))
++print("Debug: splits =", splits)
++
++clf = KNeighborsClassifier(n_neighbors=5)
++
++try:
++    seq = SequentialFeatureSelector(clf, n_features_to_select=5, scoring='accuracy', cv=splits)
++    seq.fit(X, y)
++    print("Test passed: SequentialFeatureSelector works with iterable cv.")
++except Exception as e:
++    print(f"Test failed: {e}")

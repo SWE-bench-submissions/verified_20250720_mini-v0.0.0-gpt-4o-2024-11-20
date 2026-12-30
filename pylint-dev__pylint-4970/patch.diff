@@ -1,0 +1,59 @@
+diff --git a/pylint/checkers/similar.py b/pylint/checkers/similar.py
+index c65b1c893..123640dff 100644
+--- a/pylint/checkers/similar.py
++++ b/pylint/checkers/similar.py
+@@ -801,7 +801,7 @@ class SimilarChecker(BaseChecker, Similar, MapReduceMixin):
+         """
+         BaseChecker.set_option(self, optname, value, action, optdict)
+         if optname == "min-similarity-lines":
+-            self.min_lines = self.config.min_similarity_lines
++            if self.config.min_similarity_lines == 0: self.min_lines = None else: self.min_lines = self.config.min_similarity_lines
+         elif optname == "ignore-comments":
+             self.ignore_comments = self.config.ignore_comments
+         elif optname == "ignore-docstrings":
+diff --git a/tests/test_min_similarity_lines.py b/tests/test_min_similarity_lines.py
+new file mode 100644
+index 000000000..4f15a0b95
+--- /dev/null
++++ b/tests/test_min_similarity_lines.py
+@@ -0,0 +1,40 @@
++import subprocess
++
++def test_min_similarity_lines_zero():
++    # Create a temporary rcfile with min-similarity-lines set to 0
++    rcfile_content = """
++[MASTER]
++min-similarity-lines=0
++    """
++    with open("test_pylintrc", "w") as rcfile:
++        rcfile.write(rcfile_content)
++
++    # Create a temporary Python file with duplicate code
++    code_content = """
++def func1():
++    print("Hello, World!")
++
++def func2():
++    print("Hello, World!")
++    """
++    with open("test_code.py", "w") as codefile:
++        codefile.write(code_content)
++
++    # Run pylint with the temporary rcfile and code file
++    result = subprocess.run(
++        ["pylint", "--rcfile=test_pylintrc", "test_code.py"],
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        text=True,
++    )
++
++    # Check that no duplicate code warning is raised
++    assert "R0801" not in result.stdout
++
++    # Clean up temporary files
++    import os
++    os.remove("test_pylintrc")
++    os.remove("test_code.py")
++
++if __name__ == "__main__":
++    test_min_similarity_lines_zero()

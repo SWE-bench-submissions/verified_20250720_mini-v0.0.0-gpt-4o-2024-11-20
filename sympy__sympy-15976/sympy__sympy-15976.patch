@@ -1,0 +1,119 @@
+diff --git a/astropy/table/pprint.py b/astropy/table/pprint.py
+index cbec55fb6a..acf3b80fe1 100644
+--- a/astropy/table/pprint.py
++++ b/astropy/table/pprint.py
+@@ -162,6 +162,9 @@ def _get_pprint_include_names(table):
+ 
+ 
+ class TableFormatter:
++    def _pformat_col_iter(self, col, max_lines, show_name, show_unit, outs, show_dtype=False, show_length=None):
++    formats=None,
++        pass
+     @staticmethod
+     def _get_pprint_size(max_lines=None, max_width=None):
+         """Get the output size (number of lines and character width) for Column and
+@@ -220,6 +223,7 @@ class TableFormatter:
+         return max_lines, max_width
+ 
+     def _pformat_col(self, col, max_lines=None, show_name=True, show_unit=None,
++    formats=None,
+                      show_dtype=False, show_length=None, html=False, align=None):
+         """Return a list of formatted string representation of column values.
+ 
+@@ -266,6 +270,7 @@ class TableFormatter:
+ 
+         outs = {}  # Some values from _pformat_col_iter iterator that are needed here
+         col_strs_iter = self._pformat_col_iter(col, max_lines, show_name=show_name,
++        formats=formats,
+                                                show_unit=show_unit,
+                                                show_dtype=show_dtype,
+                                                show_length=show_length,
+@@ -358,8 +363,6 @@ class TableFormatter:
+                                for name, (dt, _) in dtype.fields.items()])
+         return f"{name}{sep}[{structure}]"
+ 
+-    def _pformat_col_iter(self, col, max_lines, show_name, show_unit, outs,
+-                          show_dtype=False, show_length=None):
+         """Iterator which yields formatted string representation of column values.
+ 
+         Parameters
+@@ -458,6 +461,7 @@ class TableFormatter:
+                 or _possible_string_format_functions)
+         auto_format_func = get_auto_format_func(col, pssf)
+         format_func = col.info._format_funcs.get(col_format, auto_format_func)
++        if col.info.name in formats: col_format = formats[col.info.name]
+ 
+         if len(col) > max_lines:
+             if show_length is None:
+@@ -503,6 +507,7 @@ class TableFormatter:
+         outs['i_dashes'] = i_dashes
+ 
+     def _pformat_table(self, table, max_lines=None, max_width=None,
++    formats=None,
+                        show_name=True, show_unit=None, show_dtype=False,
+                        html=False, tableid=None, tableclass=None, align=None):
+         """Return a list of lines for the formatted string representation of
+diff --git a/astropy/table/table.py b/astropy/table/table.py
+index 0d50cbdeb6..e4b703a924 100644
+--- a/astropy/table/table.py
++++ b/astropy/table/table.py
+@@ -1495,6 +1495,7 @@ class Table:
+             yield self[colname]
+ 
+     def _base_repr_(self, html=False, descr_vals=None, max_width=None,
++    formats=None,
+                     tableid=None, show_dtype=True, max_lines=None,
+                     tableclass=None):
+         if descr_vals is None:
+@@ -1524,6 +1525,7 @@ class Table:
+ 
+     def _repr_html_(self):
+         out = self._base_repr_(html=True, max_width=-1,
++        formats=formats,
+                                tableclass=conf.default_notebook_table_class)
+         # Wrap <table> in <div>. This follows the pattern in pandas and allows
+         # table to be scrollable horizontally in VS Code notebook display.
+@@ -1532,6 +1534,7 @@ class Table:
+ 
+     def __repr__(self):
+         return self._base_repr_(html=False, max_width=None)
++        formats=formats,
+ 
+     def __str__(self):
+         return '\n'.join(self.pformat())
+@@ -1689,6 +1692,7 @@ class Table:
+         if table_class == 'astropy-default':
+             table_class = conf.default_notebook_table_class
+         html = display_table._base_repr_(html=True, max_width=-1, tableid=tableid,
++        formats=formats,
+                                          max_lines=-1, show_dtype=False,
+                                          tableclass=table_class)
+ 
+diff --git a/pyproject.toml b/pyproject.toml
+index 7a3b85fc92..83f08ed124 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -1,5 +1,5 @@
+ [build-system]
+-requires = ["setuptools",
++requires = ["setuptools==68.0.0",
+             "setuptools_scm>=6.2",
+             "wheel",
+             "cython==0.29.30",
+diff --git a/test_formats_fix.py b/test_formats_fix.py
+new file mode 100644
+index 0000000000..8334487459
+--- /dev/null
++++ b/test_formats_fix.py
+@@ -0,0 +1,11 @@
++from astropy.table import Table
++from io import StringIO
++
++# Create a table
++t = Table([(1.23875234858e-24, 3.2348748432e-15), (2, 4)], names=('a', 'b'))
++
++# Test HTML output with formats applied
++with StringIO() as sp:
++    t.write(sp, format="html", formats={"a": lambda x: f"{x:.2e}"})
++    html_output = sp.getvalue()
++    print(html_output)

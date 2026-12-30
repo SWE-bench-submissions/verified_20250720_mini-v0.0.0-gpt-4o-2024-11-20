@@ -1,0 +1,34 @@
+diff --git a/sympy/core/basic.py b/sympy/core/basic.py
+index db4e971848..6ab9ce5273 100644
+--- a/sympy/core/basic.py
++++ b/sympy/core/basic.py
+@@ -313,7 +313,7 @@ def __eq__(self, other):
+             try:
+                 other = _sympify(other)
+             except SympifyError:
+-                return False    # sympy != other
++                return NotImplemented    # sympy != other
+ 
+             if type(self) != type(other):
+                 return False
+diff --git a/test_comparison.py b/test_comparison.py
+new file mode 100644
+index 0000000000..45ce4cef5d
+--- /dev/null
++++ b/test_comparison.py
+@@ -0,0 +1,15 @@
++import sympy
++
++class Foo:
++    def __eq__(self, other):
++        if isinstance(other, sympy.Basic):
++            return True
++        return NotImplemented
++
++# Create instances of Foo and a SymPy object
++f = Foo()
++s = sympy.Symbol('x')
++
++# Test symmetric comparison
++print(f == s)  # Should print True
++print(s == f)  # Should also print True after the fix

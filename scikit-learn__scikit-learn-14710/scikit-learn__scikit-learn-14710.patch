@@ -1,0 +1,72 @@
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+index ad6a5a8ca..51a483ff3 100644
+--- a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
++++ b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+@@ -426,14 +426,14 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
+ 
+         Scores are computed on validation data or on training data.
+         """
+-        self.train_score_.append(
+-            self.scorer_(self, X_binned_small_train, y_small_train)
+-        )
++        if hasattr(self, "classes_"):
++            y_small_train = self.classes_[y_small_train.astype(int)]
++        self.train_score_.append(self.scorer_(self, X_binned_small_train, y_small_train))
+ 
+         if self._use_validation_data:
+-            self.validation_score_.append(
+-                self.scorer_(self, X_binned_val, y_val)
+-            )
++            if hasattr(self, "classes_"):
++                y_val = self.classes_[y_val.astype(int)]
++            self.validation_score_.append(self.scorer_(self, X_binned_val, y_val))
+             return self._should_stop(self.validation_score_)
+         else:
+             return self._should_stop(self.train_score_)
+@@ -448,18 +448,18 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
+         Scores are computed on validation data or on training data.
+         """
+ 
+-        self.train_score_.append(
+-            -self.loss_(y_train, raw_predictions)
+-        )
++        if hasattr(self, "classes_"):
++            y_train = self.classes_[y_train.astype(int)]
++        self.train_score_.append(-self.loss_(y_train, raw_predictions))
+ 
+         if self._use_validation_data:
+-            self.validation_score_.append(
+-                -self.loss_(y_val, raw_predictions_val)
+-            )
++            if hasattr(self, "classes_"):
++                y_val = self.classes_[y_val.astype(int)]
++            self.validation_score_.append(-self.loss_(y_val, raw_predictions_val))
+             return self._should_stop(self.validation_score_)
+         else:
+             return self._should_stop(self.train_score_)
+-
++            return self._should_stop(self.validation_score_)
+     def _should_stop(self, scores):
+         """
+         Return True (do early stopping) if the last n scores aren't better
+diff --git a/test_early_stopping.py b/test_early_stopping.py
+new file mode 100644
+index 000000000..0425651d9
+--- /dev/null
++++ b/test_early_stopping.py
+@@ -0,0 +1,15 @@
++import numpy as np
++from sklearn.experimental import enable_hist_gradient_boosting
++from sklearn.ensemble import HistGradientBoostingClassifier
++
++# Generate synthetic data
++X = np.random.randn(100, 10)
++y = np.array(['x'] * 50 + ['y'] * 50, dtype=object)
++
++# Initialize and fit the classifier with early stopping
++gbrt = HistGradientBoostingClassifier(n_iter_no_change=10)
++try:
++    gbrt.fit(X, y)
++    print("Test passed: No error occurred.")
++except Exception as e:
++    print(f"Test failed: {e}")

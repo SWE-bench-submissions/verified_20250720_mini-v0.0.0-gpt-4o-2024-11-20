@@ -1,0 +1,139 @@
+diff --git a/conf.py b/conf.py
+new file mode 100644
+index 000000000..909ed1c01
+--- /dev/null
++++ b/conf.py
+@@ -0,0 +1,4 @@
++# Minimal Sphinx configuration
++project = 'Test Project'
++extensions = []
++master_doc = 'index'
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index dc44ed314..a3a6f6861 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -340,10 +340,12 @@ class LiteralIncludeReader:
+ 
+         return lines
+ 
+-    def prepend_filter(self, lines: List[str], location: Tuple[str, int] = None) -> List[str]:
+-        prepend = self.options.get('prepend')
+-        if prepend:
+-            lines.insert(0, prepend + '\n')
++        def prepend_filter(self, lines: List[str], location: Tuple[str, int] = None) -> List[str]:
++            prepend = self.options.get("prepend")
++            if prepend:
++                leading_whitespace = len(lines[0]) - len(lines[0].lstrip())
++                lines.insert(0, " " * leading_whitespace + prepend + "\n")
++            return lines
+ 
+         return lines
+ 
+diff --git a/test_literalinclude.py b/test_literalinclude.py
+new file mode 100644
+index 000000000..9a46a978f
+--- /dev/null
++++ b/test_literalinclude.py
+@@ -0,0 +1,89 @@
++from sphinx.application import Sphinx
++from sphinx.util.docutils import new_document
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.source = "test_doc.rst"
++document["source"] = "test_doc.rst"
++from sphinx.environment import BuildEnvironment
++from docutils.parsers.rst import Parser
++from docutils.frontend import OptionParser
++from docutils.utils import new_document
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.source = "test_doc.rst"
++document["source"] = "test_doc.rst"
++app = Sphinx(srcdir=".", confdir=".", outdir="build", doctreedir="build", buildername="html")
++pp = Sphinx(srcdir=".", confdir=".", outdir="build", doctreedir="build", buildername="html")
++# Create a minimal Sphinx application
++app.env = BuildEnvironment(app)
++pp.env.temp_data["docname"] = "test_doc"
++app.env.setup(app)
++
++# Create a minimal document
++settings = OptionParser(components=(Parser,)).get_default_values()
++document = new_document('<test>', settings)
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document.settings.source = "test_doc.rst"
++document["source"] = "test_doc.rst"
++document.source = "test_doc.rst"
++document["source"] = "test_doc.rst"
++document.settings.env = app.env
++
++# Define a literalinclude directive with prepend
++directive_content = """
++.. literalinclude:: example.xml
++   :language: xml
++   :prepend: <plugin>
++   :start-at: <groupId>com.github.ekryd.sortpom</groupId>
++   :end-at: </plugin>
++"""
++
++# Parse the directive
++parser = Parser()
++parser.parse(directive_content, document)
++
++# Output the resulting document
++print(document.pformat())
+diff --git a/tox.ini b/tox.ini
+index f0afd779b..30ca90275 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -28,7 +28,7 @@ setenv =
+     PYTHONWARNINGS = all
+     PYTEST_ADDOPTS = {env:PYTEST_ADDOPTS:} --color yes
+ commands=
+-    python -X dev -m pytest --durations 25 {posargs}
++    python -X dev -m pytest -rA --durations 25 {posargs}
+ 
+ [testenv:du-latest]
+ commands =

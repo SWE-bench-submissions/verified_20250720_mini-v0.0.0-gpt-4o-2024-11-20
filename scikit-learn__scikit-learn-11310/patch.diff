@@ -1,0 +1,41 @@
+diff --git a/sklearn/model_selection/_search.py b/sklearn/model_selection/_search.py
+index 99d6096af..498b0ffd8 100644
+--- a/sklearn/model_selection/_search.py
++++ b/sklearn/model_selection/_search.py
+@@ -764,10 +764,13 @@ class BaseSearchCV(six.with_metaclass(ABCMeta, BaseEstimator,
+                 self.best_index_]
+ 
+         if self.refit:
++            import time
++            start_time = time.time()
+             self.best_estimator_ = clone(base_estimator).set_params(
+                 **self.best_params_)
+             if y is not None:
+-                self.best_estimator_.fit(X, y, **fit_params)
++                self.refit_time_ = time.time() - start_time
++            self.best_estimator_.fit(X, y, **fit_params)
+             else:
+                 self.best_estimator_.fit(X, **fit_params)
+ 
+diff --git a/sklearn/model_selection/test_refit_time.py b/sklearn/model_selection/test_refit_time.py
+new file mode 100644
+index 000000000..83e8fcacf
+--- /dev/null
++++ b/sklearn/model_selection/test_refit_time.py
+@@ -0,0 +1,16 @@
++import sklearn.datasets
++import sklearn.model_selection
++import sklearn.ensemble
++
++# Load dataset
++X, y = sklearn.datasets.load_iris(return_X_y=True)
++
++# Perform GridSearchCV
++rs = sklearn.model_selection.GridSearchCV(
++    estimator=sklearn.ensemble.RandomForestClassifier(),
++    param_grid={'n_estimators': [2, 3, 4, 5]}
++)
++rs.fit(X, y)
++
++# Print the refit time
++print("Refit time:", rs.refit_time_)

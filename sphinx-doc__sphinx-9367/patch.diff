@@ -1,0 +1,98 @@
+diff --git a/setup.py b/setup.py
+index 206ff4ad4..4bb5faeb1 100644
+--- a/setup.py
++++ b/setup.py
+@@ -15,22 +15,22 @@ if sys.version_info < (3, 6):
+     sys.exit(1)
+ 
+ install_requires = [
+-    'sphinxcontrib-applehelp',
+-    'sphinxcontrib-devhelp',
++    'sphinxcontrib-applehelp<=1.0.7',
++    'sphinxcontrib-devhelp<=1.0.5',
+     'sphinxcontrib-jsmath',
+-    'sphinxcontrib-htmlhelp',
+-    'sphinxcontrib-serializinghtml',
+-    'sphinxcontrib-qthelp',
+-    'Jinja2>=2.3',
++    'sphinxcontrib-htmlhelp<=2.0.4',
++    'sphinxcontrib-serializinghtml<=1.1.9',
++    'sphinxcontrib-qthelp<=1.0.6',
++    'Jinja2<3.0',
+     'Pygments>=2.0',
+     'docutils>=0.14,<0.18',
+     'snowballstemmer>=1.1',
+     'babel>=1.3',
+-    'alabaster>=0.7,<0.8',
++    'alabaster>=0.7,<0.7.12',
+     'imagesize',
+     'requests>=2.5.0',
+     'setuptools',
+-    'packaging',
++    'packaging', 'markupsafe<=2.0.1',
+ ]
+ 
+ extras_require = {
+diff --git a/sphinx/pycode/ast.py b/sphinx/pycode/ast.py
+index f541ec0a9..11ec12836 100644
+--- a/sphinx/pycode/ast.py
++++ b/sphinx/pycode/ast.py
+@@ -214,11 +214,9 @@ class _UnparseVisitor(ast.NodeVisitor):
+ 
+     def visit_Tuple(self, node: ast.Tuple) -> str:
+         if node.elts:
+-            return "(" + ", ".join(self.visit(e) for e in node.elts) + ")"
++            return "(" + ", ".join(self.visit(e) for e in node.elts) + ("," if len(node.elts) == 1 else "") + ")"
+         else:
+             return "()"
+-
+-    if sys.version_info < (3, 8):
+         # these ast nodes were deprecated in python 3.8
+         def visit_Bytes(self, node: ast.Bytes) -> str:
+             return repr(node.s)
+diff --git a/sphinx/pycode/parser.py b/sphinx/pycode/parser.py
+index a00b481ce..627811171 100644
+--- a/sphinx/pycode/parser.py
++++ b/sphinx/pycode/parser.py
+@@ -1,3 +1,4 @@
++from sphinx.pycode.utils import format_tuple
+ """
+     sphinx.pycode.parser
+     ~~~~~~~~~~~~~~~~~~~~
+@@ -571,3 +572,12 @@ class Parser:
+         parser = DefinitionFinder(self.code.splitlines(True))
+         parser.parse()
+         self.definitions = parser.definitions
++
++
++def format_tuple(t: tuple) -> str:
++    if len(t) == 1:
++        return f"({t[0]!r},)"
++    return str(t)
++    """Format a tuple, ensuring a trailing comma for 1-element tuples."""
++    pass
++
+diff --git a/sphinx/pycode/utils.py b/sphinx/pycode/utils.py
+new file mode 100644
+index 000000000..ed61a7929
+--- /dev/null
++++ b/sphinx/pycode/utils.py
+@@ -0,0 +1,5 @@
++def format_tuple(t: tuple) -> str:
++    """Format a tuple, ensuring a trailing comma for 1-element tuples."""
++    if len(t) == 1:
++        return f"({t[0]!r},)"
++    return str(t)
+diff --git a/tox.ini b/tox.ini
+index a363e187f..3b8bc12d0 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -27,7 +27,7 @@ setenv =
+     PYTHONWARNINGS = all,ignore::ImportWarning:importlib._bootstrap_external,ignore::DeprecationWarning:site,ignore::DeprecationWarning:distutils,ignore::DeprecationWarning:pip._vendor.packaging.version
+     PYTEST_ADDOPTS = {env:PYTEST_ADDOPTS:} --color yes
+ commands=
+-    python -X dev -m pytest --durations 25 {posargs}
++    python -X dev -m pytest -rA --durations 25 {posargs}
+ 
+ [testenv:flake8]
+ basepython = python3

@@ -1,0 +1,49 @@
+diff --git a/test_makemigrations.py b/test_makemigrations.py
+new file mode 100644
+index 0000000000..786f863ac7
+--- /dev/null
++++ b/test_makemigrations.py
+@@ -0,0 +1,25 @@
++import django
++from django.conf import settings
++from django.db import router
++from django.apps import apps
++from django.db.migrations.executor import MigrationExecutor
++from django.db import connections
++
++
++class MockMigration:
++    app_label = "app1"
++    name = "0001_initial"
++    initial = None
++    dependencies = []
++    operations = []
++
++    def mutate_state(self, project_state, preserve=True):
++        return project_state
++
++connection = connections["default"]
++executor = MigrationExecutor(connection)
++executor.loader.graph.add_node(("app1", "0001_initial"), MockMigration())
++
++# Simulate the issue by creating a mock migration and checking router.allow_migrate calls
++result = executor.detect_soft_applied(None, MockMigration())
++print("Test result:", result)
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..4ed20460f4
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,12 @@
++DEBUG = True
++DATABASES = {
++    "default": {
++        "ENGINE": "django.db.backends.sqlite3",
++        "NAME": ":memory:",
++    }
++}
++DEFAULT_INDEX_TABLESPACE = ""
++SECRET_KEY = "dummy_secret_key"
++INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "django.contrib.sessions"]
++from django.apps import apps
++apps.populate(INSTALLED_APPS)

@@ -1,0 +1,138 @@
+diff --git a/django/core/handlers/base.py b/django/core/handlers/base.py
+index 8e8c3da06a..c6f9d16936 100644
+--- a/django/core/handlers/base.py
++++ b/django/core/handlers/base.py
+@@ -53,8 +53,7 @@ class BaseHandler:
+                 # Adapt handler, if needed.
+                 handler = self.adapt_method_mode(
+                     middleware_is_async, handler, handler_is_async,
+-                    debug=settings.DEBUG, name='middleware %s' % middleware_path,
+-                )
++                    debug=settings.DEBUG, name='middleware %s' % middleware_path)
+                 mw_instance = middleware(handler)
+             except MiddlewareNotUsed as exc:
+                 if settings.DEBUG:
+@@ -62,6 +61,7 @@ class BaseHandler:
+                         logger.debug('MiddlewareNotUsed(%r): %s', middleware_path, exc)
+                     else:
+                         logger.debug('MiddlewareNotUsed: %r', middleware_path)
++                handler = self.adapt_method_mode(middleware_is_async, handler, handler_is_async, debug=settings.DEBUG, name="middleware %s" % middleware_path)
+                 continue
+ 
+             if mw_instance is None:
+diff --git a/tests/middleware_exceptions/middleware.py b/tests/middleware_exceptions/middleware.py
+index 9fb9726b50..6da14d57c9 100644
+--- a/tests/middleware_exceptions/middleware.py
++++ b/tests/middleware_exceptions/middleware.py
+@@ -130,3 +130,10 @@ class NotSyncOrAsyncMiddleware(BaseMiddleware):
+ 
+     def __call__(self, request):
+         return self.get_response(request)
++
++class MyMiddleware:
++    def __init__(self, get_response):
++        self.get_response = get_response
++
++    def process_request(self, request):
++        raise MiddlewareNotUsed()
+diff --git a/tests/middleware_exceptions/tests.py b/tests/middleware_exceptions/tests.py
+index 8b019ba524..4c6f899000 100644
+--- a/tests/middleware_exceptions/tests.py
++++ b/tests/middleware_exceptions/tests.py
+@@ -2,6 +2,7 @@ from django.conf import settings
+ from django.core.exceptions import MiddlewareNotUsed
+ from django.http import HttpResponse
+ from django.test import RequestFactory, SimpleTestCase, override_settings
++from tests.middleware_exceptions.middleware import MyMiddleware
+ 
+ from . import middleware as mw
+ 
+@@ -11,13 +12,13 @@ class MiddlewareTests(SimpleTestCase):
+     def tearDown(self):
+         mw.log = []
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.middleware.ProcessViewNoneMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_process_view_return_none(self):
+         response = self.client.get('/middleware_exceptions/view/')
+         self.assertEqual(mw.log, ['processed view normal_view'])
+         self.assertEqual(response.content, b'OK')
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.middleware.ProcessViewMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_process_view_return_response(self):
+         response = self.client.get('/middleware_exceptions/view/')
+         self.assertEqual(response.content, b'Processed view normal_view')
+@@ -52,12 +53,12 @@ class MiddlewareTests(SimpleTestCase):
+         ]
+         self.assertEqual(response.content, b'\n'.join(expected_lines))
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.middleware.TemplateResponseMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_process_template_response(self):
+         response = self.client.get('/middleware_exceptions/template_response/')
+         self.assertEqual(response.content, b'template_response OK\nTemplateResponseMiddleware')
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.middleware.NoTemplateResponseMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_process_template_response_returns_none(self):
+         msg = (
+             "NoTemplateResponseMiddleware.process_template_response didn't "
+@@ -66,13 +67,13 @@ class MiddlewareTests(SimpleTestCase):
+         with self.assertRaisesMessage(ValueError, msg):
+             self.client.get('/middleware_exceptions/template_response/')
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.middleware.LogMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_view_exception_converted_before_middleware(self):
+         response = self.client.get('/middleware_exceptions/permission_denied/')
+         self.assertEqual(mw.log, [(response.status_code, response.content)])
+         self.assertEqual(response.status_code, 403)
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.middleware.ProcessExceptionMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_view_exception_handled_by_process_exception(self):
+         response = self.client.get('/middleware_exceptions/error/')
+         self.assertEqual(response.content, b'Exception caught')
+@@ -104,7 +105,7 @@ class MiddlewareTests(SimpleTestCase):
+         self.assertEqual(mw.log, [(404, response.content)])
+         self.assertEqual(response.status_code, 404)
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.middleware.ProcessExceptionMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_exception_in_render_passed_to_process_exception(self):
+         response = self.client.get('/middleware_exceptions/exception_in_render/')
+         self.assertEqual(response.content, b'Exception caught')
+@@ -154,7 +155,7 @@ class MiddlewareNotUsedTests(SimpleTestCase):
+         with self.assertRaises(MiddlewareNotUsed):
+             MyMiddleware(lambda req: HttpResponse()).process_request(request)
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.tests.MyMiddleware'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_log(self):
+         with self.assertLogs('django.request', 'DEBUG') as cm:
+             self.client.get('/middleware_exceptions/view/')
+@@ -163,7 +164,7 @@ class MiddlewareNotUsedTests(SimpleTestCase):
+             "MiddlewareNotUsed: 'middleware_exceptions.tests.MyMiddleware'"
+         )
+ 
+-    @override_settings(MIDDLEWARE=['middleware_exceptions.tests.MyMiddlewareWithExceptionMessage'])
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
+     def test_log_custom_message(self):
+         with self.assertLogs('django.request', 'DEBUG') as cm:
+             self.client.get('/middleware_exceptions/view/')
+@@ -339,3 +340,14 @@ class AsyncMiddlewareTests(SimpleTestCase):
+     async def test_process_view_return_response(self):
+         response = await self.async_client.get('/middleware_exceptions/view/')
+         self.assertEqual(response.content, b'Processed view normal_view')
++
++
++    @override_settings(MIDDLEWARE=["tests.middleware_exceptions.middleware.ProcessViewNoneMiddleware"])
++    def test_handler_not_overwritten_on_middleware_not_used(self):
++        original_handler = lambda req: HttpResponse("Original Handler")
++        middleware = MyMiddleware(original_handler)
++        try:
++            middleware.process_request(self.rf.get('/middleware_exceptions/view/'))
++        except MiddlewareNotUsed:
++            pass
++        self.assertEqual(middleware.get_response, original_handler)

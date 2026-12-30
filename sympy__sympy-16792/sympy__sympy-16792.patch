@@ -1,0 +1,33 @@
+diff --git a/test_construct_fix.py b/test_construct_fix.py
+new file mode 100644
+index 00000000..d01f5338
+--- /dev/null
++++ b/test_construct_fix.py
+@@ -0,0 +1,14 @@
++import numpy as np
++import xarray as xr
++
++# Create a DataArray with a non-dimensional coordinate
++da = xr.DataArray(np.arange(24), dims=["time"])
++da = da.assign_coords(day=365 * da)
++ds = da.to_dataset(name="T")
++
++# Apply coarsen and construct
++result = ds.coarsen(time=12).construct(time=("year", "month"))
++
++# Check if the non-dimensional coordinate 'day' is preserved
++print("Original coordinates:", ds.coords)
++print("Resulting coordinates:", result.coords)
+diff --git a/xarray/core/rolling.py b/xarray/core/rolling.py
+index c194ec08..42d81388 100644
+--- a/xarray/core/rolling.py
++++ b/xarray/core/rolling.py
+@@ -973,7 +973,7 @@ class Coarsen(CoarsenArithmetic, Generic[T_Xarray]):
+             else:
+                 reshaped[key] = var
+ 
+-        should_be_coords = set(window_dim) & set(self.obj.coords)
++        should_be_coords = set(self.obj.coords)
+         result = reshaped.set_coords(should_be_coords)
+         if isinstance(self.obj, DataArray):
+             return self.obj._from_temp_dataset(result)

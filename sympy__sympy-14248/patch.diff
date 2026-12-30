@@ -1,0 +1,102 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 8253b2f682..13c9c3233b 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -1478,7 +1478,7 @@ def _print_Adjoint(self, expr):
+ 
+     def _print_MatAdd(self, expr):
+         terms = list(expr.args)
+-        tex = " + ".join(map(self._print, terms))
++        tex = " + ".join([self._print(arg) if arg.is_nonnegative else f"- {self._print(-arg)}" for arg in expr.args])
+         return tex
+ 
+     def _print_MatMul(self, expr):
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index db24f4c612..6e505228d6 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -819,7 +819,7 @@ def _print_BlockMatrix(self, B):
+         return self._print(B.blocks)
+ 
+     def _print_MatAdd(self, expr):
+-        return self._print_seq(expr.args, None, None, ' + ')
++        return self._print_seq([self._print(arg) if arg.is_nonnegative else prettyForm("-") + self._print(-arg) for arg in expr.args], None, None, " + ")
+ 
+     def _print_MatMul(self, expr):
+         args = list(expr.args)
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 0baefe0f7f..22b8190f56 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -312,48 +312,7 @@ def _print_HadamardProduct(self, expr):
+             for arg in expr.args])
+ 
+     def _print_MatAdd(self, expr):
+-        return ' + '.join([self.parenthesize(arg, precedence(expr))
+-            for arg in expr.args])
+-
+-    def _print_NaN(self, expr):
+-        return 'nan'
+-
+-    def _print_NegativeInfinity(self, expr):
+-        return '-oo'
+-
+-    def _print_Normal(self, expr):
+-        return "Normal(%s, %s)" % (expr.mu, expr.sigma)
+-
+-    def _print_Order(self, expr):
+-        if all(p is S.Zero for p in expr.point) or not len(expr.variables):
+-            if len(expr.variables) <= 1:
+-                return 'O(%s)' % self._print(expr.expr)
+-            else:
+-                return 'O(%s)' % self.stringify((expr.expr,) + expr.variables, ', ', 0)
+-        else:
+-            return 'O(%s)' % self.stringify(expr.args, ', ', 0)
+-
+-    def _print_Ordinal(self, expr):
+-        return expr.__str__()
+-
+-    def _print_Cycle(self, expr):
+-        return expr.__str__()
+-
+-    def _print_Permutation(self, expr):
+-        from sympy.combinatorics.permutations import Permutation, Cycle
+-        if Permutation.print_cyclic:
+-            if not expr.size:
+-                return '()'
+-            # before taking Cycle notation, see if the last element is
+-            # a singleton and move it to the head of the string
+-            s = Cycle(expr)(expr.size - 1).__repr__()[len('Cycle'):]
+-            last = s.rfind('(')
+-            if not last == 0 and ',' not in s[last:]:
+-                s = s[last:] + s[:last]
+-            s = s.replace(',', '')
+-            return s
+-        else:
+-            s = expr.support()
++        return " + ".join([self.parenthesize(arg, precedence(expr)) if not str(arg).startswith("-") else f"- {self.parenthesize(-arg, precedence(expr))}" for arg in expr.args]).replace(" + -", " - ")
+             if not s:
+                 if expr.size < 5:
+                     return 'Permutation(%s)' % str(expr.array_form)
+diff --git a/test_matrix_subtraction.py b/test_matrix_subtraction.py
+new file mode 100644
+index 0000000000..7fafd279d2
+--- /dev/null
++++ b/test_matrix_subtraction.py
+@@ -0,0 +1,16 @@
++from sympy import MatrixSymbol, pprint, latex
++
++# Define matrix symbols
++A = MatrixSymbol('A', 2, 2)
++B = MatrixSymbol('B', 2, 2)
++
++# Perform subtraction
++expr = A - A*B - B
++
++# Print using different methods
++print("String representation:")
++print(expr)
++print("\nPretty print:")
++pprint(expr)
++print("\nLaTeX representation:")
++print(latex(expr))

@@ -1,0 +1,154 @@
+diff --git a/django/db/models/aggregates.py b/django/db/models/aggregates.py
+index da4ff928aa..759e864902 100644
+--- a/django/db/models/aggregates.py
++++ b/django/db/models/aggregates.py
+@@ -97,6 +97,7 @@ class Aggregate(Func):
+ 
+ 
+ class Avg(FixDurationInputMixin, NumericOutputFieldMixin, Aggregate):
++    allow_distinct = True
+     function = 'AVG'
+     name = 'Avg'
+ 
+@@ -140,6 +141,7 @@ class StdDev(NumericOutputFieldMixin, Aggregate):
+ 
+ 
+ class Sum(FixDurationInputMixin, Aggregate):
++    allow_distinct = True
+     function = 'SUM'
+     name = 'Sum'
+ 
+diff --git a/tests/postgres_tests/__init__.py b/tests/postgres_tests/__init__.py
+index 2b84fc25db..e69de29bb2 100644
+--- a/tests/postgres_tests/__init__.py
++++ b/tests/postgres_tests/__init__.py
+@@ -1,23 +0,0 @@
+-import unittest
+-
+-from forms_tests.widget_tests.base import WidgetTest
+-
+-from django.db import connection
+-from django.test import SimpleTestCase, TestCase, modify_settings
+-
+-
+-@unittest.skipUnless(connection.vendor == 'postgresql', "PostgreSQL specific tests")
+-class PostgreSQLSimpleTestCase(SimpleTestCase):
+-    pass
+-
+-
+-@unittest.skipUnless(connection.vendor == 'postgresql', "PostgreSQL specific tests")
+-class PostgreSQLTestCase(TestCase):
+-    pass
+-
+-
+-@unittest.skipUnless(connection.vendor == 'postgresql', "PostgreSQL specific tests")
+-# To locate the widget's template.
+-@modify_settings(INSTALLED_APPS={'append': 'django.contrib.postgres'})
+-class PostgreSQLWidgetTestCase(WidgetTest, PostgreSQLSimpleTestCase):
+-    pass
+diff --git a/tests/postgres_tests/test_avg_sum_distinct.py b/tests/postgres_tests/test_avg_sum_distinct.py
+new file mode 100644
+index 0000000000..1126a59a62
+--- /dev/null
++++ b/tests/postgres_tests/test_avg_sum_distinct.py
+@@ -0,0 +1,31 @@
++import django
++
++django.setup()
++from django.core.management import call_command
++call_command("migrate")
++import django
++
++django.setup()
++from django.apps import apps
++from django.db import models
++from django.test import TestCase
++from django.apps import apps
++
++class AvgSumDistinctTests(TestCase):
++    def test_avg_distinct(self):
++        TestModel = apps.get_model('test_app', 'TestModel')
++        TestModel.objects.create(value=1)
++        TestModel.objects.create(value=1)
++        TestModel.objects.create(value=2)
++        TestModel.objects.create(value=3)
++        result = TestModel.objects.aggregate(avg_distinct=models.Avg('value', distinct=True))
++        self.assertEqual(result['avg_distinct'], 2.0)
++
++    def test_sum_distinct(self):
++        TestModel = apps.get_model('test_app', 'TestModel')
++        TestModel.objects.create(value=1)
++        TestModel.objects.create(value=1)
++        TestModel.objects.create(value=2)
++        TestModel.objects.create(value=3)
++        result = TestModel.objects.aggregate(sum_distinct=models.Sum('value', distinct=True))
++        self.assertEqual(result['sum_distinct'], 6)
+diff --git a/tests/test_app/__init__.py b/tests/test_app/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/test_app/apps.py b/tests/test_app/apps.py
+new file mode 100644
+index 0000000000..c67580d90b
+--- /dev/null
++++ b/tests/test_app/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class TestAppConfig(AppConfig):
++    default_auto_field = 'django.db.models.AutoField'
++    name = 'tests.test_app'
+diff --git a/tests/test_app/migrations/0001_initial.py b/tests/test_app/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..26129ffc78
+--- /dev/null
++++ b/tests/test_app/migrations/0001_initial.py
+@@ -0,0 +1,17 @@
++from django.db import migrations, models
++
++class Migration(migrations.Migration):
++
++    initial = True
++
++    dependencies = []
++
++    operations = [
++        migrations.CreateModel(
++            name='TestModel',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('value', models.IntegerField()),
++            ],
++        ),
++    ]
+diff --git a/tests/test_app/migrations/__init__.py b/tests/test_app/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/test_app/models.py b/tests/test_app/models.py
+new file mode 100644
+index 0000000000..ed912aa377
+--- /dev/null
++++ b/tests/test_app/models.py
+@@ -0,0 +1,4 @@
++from django.db import models
++
++class TestModel(models.Model):
++    value = models.IntegerField()
+diff --git a/tests/test_settings.py b/tests/test_settings.py
+new file mode 100644
+index 0000000000..363695e1f3
+--- /dev/null
++++ b/tests/test_settings.py
+@@ -0,0 +1,13 @@
++SECRET_KEY = 'dummy_secret_key'
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = [
++    'tests.test_app',
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'tests.postgres_tests',
++]

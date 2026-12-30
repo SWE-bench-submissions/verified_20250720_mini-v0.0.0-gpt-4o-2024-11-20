@@ -1,0 +1,33 @@
+diff --git a/sympy/simplify/fu.py b/sympy/simplify/fu.py
+index ad1130ef96..ccb2cc01d7 100644
+--- a/sympy/simplify/fu.py
++++ b/sympy/simplify/fu.py
+@@ -501,11 +501,11 @@ def _f(rv):
+         if not (rv.is_Pow and rv.base.func == f):
+             return rv
+ 
+-        if (rv.exp < 0) == True:
++        if rv.exp.is_real and (rv.exp < 0) == True:
+             return rv
+-        if (rv.exp > max) == True:
++        if rv.exp.is_real and (rv.exp > max) == True:
+             return rv
+-        if rv.exp == 2:
++        if rv.exp.is_real and rv.exp == 2:
+             return h(g(rv.base.args[0])**2)
+         else:
+             if rv.exp == 4:
+diff --git a/test_simplify_issue.py b/test_simplify_issue.py
+new file mode 100644
+index 0000000000..c5a15b6e1b
+--- /dev/null
++++ b/test_simplify_issue.py
+@@ -0,0 +1,8 @@
++from sympy import Symbol, simplify, cos, I
++
++x = Symbol('x')
++try:
++    result = simplify(cos(x)**I)
++    print("Simplify result:", result)
++except Exception as e:
++    print("Error:", e)

@@ -1,0 +1,45 @@
+diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py
+index 73c20334d0..0897080997 100644
+--- a/sympy/geometry/point.py
++++ b/sympy/geometry/point.py
+@@ -152,7 +152,7 @@ def __new__(cls, *args, **kwargs):
+                         'warn' or 'ignore'.'''))
+         if any(coords[dim:]):
+             raise ValueError('Nonzero coordinates cannot be removed.')
+-        if any(a.is_number and im(a) for a in coords):
++        if evaluate and any(a.is_number and im(a) for a in coords):
+             raise ValueError('Imaginary coordinates are not permitted.')
+         if not all(isinstance(a, Expr) for a in coords):
+             raise TypeError('Coordinates must be valid SymPy expressions.')
+@@ -912,7 +912,7 @@ class Point2D(Point):
+     def __new__(cls, *args, _nocheck=False, **kwargs):
+         if not _nocheck:
+             kwargs['dim'] = 2
+-            args = Point(*args, **kwargs)
++            args = Point(*args, evaluate=kwargs.get("evaluate", global_parameters.evaluate), **kwargs)
+         return GeometryEntity.__new__(cls, *args)
+ 
+     def __contains__(self, item):
+@@ -1119,7 +1119,7 @@ class Point3D(Point):
+     def __new__(cls, *args, _nocheck=False, **kwargs):
+         if not _nocheck:
+             kwargs['dim'] = 3
+-            args = Point(*args, **kwargs)
++            args = Point(*args, evaluate=kwargs.get("evaluate", global_parameters.evaluate), **kwargs)
+         return GeometryEntity.__new__(cls, *args)
+ 
+     def __contains__(self, item):
+diff --git a/test_point2d_evaluate.py b/test_point2d_evaluate.py
+new file mode 100644
+index 0000000000..db67f45b8e
+--- /dev/null
++++ b/test_point2d_evaluate.py
+@@ -0,0 +1,8 @@
++import sympy as sp
++
++try:
++    with sp.evaluate(False):
++        sp.S('Point2D(Integer(1),Integer(2))')
++    print("Test passed: No error with evaluate(False)")
++except ValueError as e:
++    print(f"Test failed: {e}")

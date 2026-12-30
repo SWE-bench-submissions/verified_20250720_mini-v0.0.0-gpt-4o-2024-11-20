@@ -1,0 +1,150 @@
+diff --git a/sympy/printing/lambdarepr.py b/sympy/printing/lambdarepr.py
+index 138ab65601..6f859f768e 100644
+--- a/sympy/printing/lambdarepr.py
++++ b/sympy/printing/lambdarepr.py
+@@ -11,6 +11,28 @@
+ from sympy.utilities import default_sort_key
+ 
+ class LambdaPrinter(PythonCodePrinter):
++    def _print_Rational(self, expr):
++        print("DEBUG: _print_Rational called in LambdaPrinter")
++        return "({0}.0/{1}.0)".format(expr.p, expr.q)
++    from sympy import Add
++    def _print(self, expr, **kwargs):
++        if isinstance(expr, Add): print("DEBUG: Add object detected in _print")
++        return super()._print(expr, **kwargs)
++    def _print(self, expr, **kwargs):
++        print(f"DEBUG: Printing {type(expr)}")
++        return super()._print(expr, **kwargs)
++    def _print_Add(self, expr):
++        print("DEBUG: _print_Add called")
++        return " + ".join(self._print(arg) for arg in expr.args)
++    def __init__(self, *args, **kwargs):
++        print("DEBUG: LambdaPrinter instantiated")
++        super().__init__(*args, **kwargs)
++    def _print_Add(self, expr):
++        print("DEBUG: Processing Add components:", [type(arg) for arg in expr.args])
++        return " + ".join(self._print(arg) for arg in expr.args)
++    def _print_Rational(self, expr):
++        print("DEBUG: _print_Rational called with:", expr)
++        return "({0}.0/{1}.0)".format(expr.p, expr.q)
+     """
+     This printer converts expressions into strings that can be used by
+     lambdify.
+@@ -226,6 +248,11 @@ def blacklisted(self, expr):
+     blacklisted
+ 
+     def doprint(self, expr):
++        print(f"DEBUG: doprint invoked with expression: {expr}")
++        result = self._print(expr)
++        print(f"DEBUG: Result of _print: {result}")
++        return result
++        print(f"DEBUG: doprint called with {type(expr)}")
+         lstr = super(NumExprPrinter, self).doprint(expr)
+         return "evaluate('%s', truediv=True)" % lstr
+ 
+diff --git a/sympy/printing/printer.py b/sympy/printing/printer.py
+index 572a196390..9c597ecb0e 100644
+--- a/sympy/printing/printer.py
++++ b/sympy/printing/printer.py
+@@ -193,6 +193,9 @@ def printer_context(printer, **kwargs):
+ 
+ 
+ class Printer(object):
++    def _print(self, expr, **kwargs):
++        print(f"DEBUG: Base Printer processing {type(expr)}")
++        return super()._print(expr, **kwargs)
+     """ Generic printer
+ 
+     Its job is to provide infrastructure for implementing new printers easily.
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index d06901425d..119f4f6313 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -1,3 +1,4 @@
++import sympy
+ """
+ Python code printers
+ 
+@@ -75,6 +76,17 @@ def _print_known_const(self, expr):
+ 
+ 
+ class PythonCodePrinter(CodePrinter):
++    def _print_Rational(self, expr):
++        if isinstance(self, sympy.printing.lambdarepr.LambdaPrinter):
++            return sympy.printing.lambdarepr.LambdaPrinter._print_Rational(self, expr)
++        return super()._print_Rational(expr)
++        if isinstance(self, sympy.printing.lambdarepr.LambdaPrinter):
++            return self._print_Rational(expr)
++        print("DEBUG: Overridden _print_Rational in PythonCodePrinter")
++        return super()._print_Rational(expr)
++    def _print(self, expr, **kwargs):
++        print(f"DEBUG: PythonCodePrinter processing {type(expr)}")
++        return super()._print(expr, **kwargs)
+     printmethod = "_pythoncode"
+     language = "Python"
+     standard = "python3"
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index f71bea25f5..6960e14982 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -1,10 +1,6 @@
+-"""
+-This module provides convenient functions to transform sympy expressions to
+-lambda functions which can be used to calculate numerical values very fast.
+-"""
+-
++import sympy
++from __future__ import print_function, division
+ from __future__ import print_function, division
+-
+ from functools import wraps
+ import inspect
+ import keyword
+@@ -456,6 +452,9 @@ def lambdify(args, expr, modules=None, printer=None, use_imps=True,
+         funcprinter = _EvaluatorPrinter(printer, dummify)
+ 
+     funcstr = funcprinter.doprint(funcname, args, expr)
++    print("DEBUG: Forcing LambdaPrinter _print_Rational:", funcprinter._print_Rational(expr))
++    print(f"DEBUG: Expression passed to LambdaPrinter: {expr}")
++    print("DEBUG: Expression type:", type(expr))
+ 
+     funclocals = {}
+     global _lambdify_generated_counter
+@@ -625,14 +624,21 @@ def flat_indexes(iterable):
+     return "lambda %s: (%s)" % (args, expr)
+ 
+ class _EvaluatorPrinter(object):
++    def _print_Rational(self, expr):
++        if not isinstance(expr, sympy.Rational):
++            raise TypeError("Expected a Rational object, got: {}".format(type(expr)))
++        return self._lambda_printer._print_Rational(expr)
+     def __init__(self, printer=None, dummify=False):
++        from sympy.printing.lambdarepr import LambdaPrinter
++        self._lambda_printer = LambdaPrinter()
++        from sympy.printing.lambdarepr import LambdaPrinter
+         self._dummify = dummify
+ 
+         #XXX: This has to be done here because of circular imports
+-        from sympy.printing.lambdarepr import LambdaPrinter
+ 
+         if printer is None:
+             printer = LambdaPrinter()
++            from sympy.printing.lambdarepr import LambdaPrinter
+ 
+         if inspect.isfunction(printer):
+             self._exprrepr = printer
+diff --git a/test_lambdify_rational.py b/test_lambdify_rational.py
+new file mode 100644
+index 0000000000..66899cf734
+--- /dev/null
++++ b/test_lambdify_rational.py
+@@ -0,0 +1,8 @@
++from sympy import Eq, rf, S, lambdify
++from sympy.abc import x
++import inspect
++
++# Original issue example
++eqn = Eq(rf(18, x), 77 + S(1)/3)
++f = lambdify(x, eqn.lhs - eqn.rhs, 'mpmath')
++print(inspect.getsource(f))

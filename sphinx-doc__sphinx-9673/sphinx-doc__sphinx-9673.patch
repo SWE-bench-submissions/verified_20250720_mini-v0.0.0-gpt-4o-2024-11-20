@@ -1,0 +1,69 @@
+diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py
+index 64be087bf1..6d4f2865ab 100644
+--- a/django/contrib/admin/options.py
++++ b/django/contrib/admin/options.py
+@@ -269,7 +269,7 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
+                         "class": get_ul_class(self.radio_fields[db_field.name]),
+                     }
+                 )
+-                kwargs["empty_label"] = _("None") if db_field.blank else None
++                kwargs["empty_label"] = (kwargs.get("empty_label") or _("None")) if db_field.blank else None
+ 
+         if "queryset" not in kwargs:
+             queryset = self.get_field_queryset(db, db_field, request)
+diff --git a/test_empty_label.py b/test_empty_label.py
+new file mode 100644
+index 0000000000..f120432182
+--- /dev/null
++++ b/test_empty_label.py
+@@ -0,0 +1,50 @@
++import os
++import django
++from django.conf import settings
++from django import forms
++from django.contrib.admin import ModelAdmin, AdminSite
++from django.db import models
++
++# Configure minimal Django settings
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'test_settings')
++if not settings.configured:
++    settings.configure(
++        INSTALLED_APPS=[
++            'django.contrib.contenttypes',
++            'django.contrib.auth',
++        ],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        }
++    )
++
++# Initialize Django
++django.setup()
++
++# Mock model
++class MyModel(models.Model):
++    myfield = models.ForeignKey('self', on_delete=models.CASCADE, blank=True, null=True)
++
++    class Meta:
++        app_label = 'test'
++
++# Custom ModelAdmin
++class MyModelAdmin(ModelAdmin):
++    radio_fields = {'myfield': forms.RadioSelect}
++    def formfield_for_foreignkey(self, db_field, request, **kwargs):
++        if db_field.name == 'myfield':
++            kwargs['empty_label'] = "I WANT TO SET MY OWN EMPTY LABEL"
++        return super().formfield_for_foreignkey(db_field, request, **kwargs)
++
++# Mock AdminSite
++class MockAdminSite(AdminSite):
++    pass
++
++# Test
++admin_site = MockAdminSite()
++admin = MyModelAdmin(MyModel, admin_site)
++formfield = admin.formfield_for_foreignkey(MyModel._meta.get_field('myfield'), None)
++print(formfield.empty_label)  # Should print "I WANT TO SET MY OWN EMPTY LABEL"

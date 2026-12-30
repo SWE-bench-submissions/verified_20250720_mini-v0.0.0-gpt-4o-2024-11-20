@@ -1,0 +1,153 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 822968ef56..469e7ed002 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1248,6 +1248,7 @@ class When(Expression):
+     conditional = False
+ 
+     def __init__(self, condition=None, then=None, **lookups):
++        print("Debug: Initial condition =", condition)
+         if lookups:
+             if condition is None:
+                 condition, lookups = Q(**lookups), None
+@@ -1258,6 +1259,10 @@ class When(Expression):
+                 "When() supports a Q object, a boolean expression, or lookups "
+                 "as a condition."
+             )
++        if isinstance(condition, Q) and not condition:
++                condition = Q(pk__isnull=False)
++                print("Debug: condition =", condition)
++                condition = Q(pk__isnull=False)
+         if isinstance(condition, Q) and not condition:
+             raise ValueError("An empty Q() can't be used as a When() condition.")
+         super().__init__(output_field=None)
+@@ -1280,21 +1285,20 @@ class When(Expression):
+         # We're only interested in the fields of the result expressions.
+         return [self.result._output_field_or_none]
+ 
+-    def resolve_expression(
+-        self, query=None, allow_joins=True, reuse=None, summarize=False, for_save=False
+-    ):
+-        c = self.copy()
+-        c.is_summary = summarize
+-        if hasattr(c.condition, "resolve_expression"):
+-            c.condition = c.condition.resolve_expression(
+-                query, allow_joins, reuse, summarize, False
+-            )
++        def resolve_expression(self, query=None, allow_joins=True, reuse=None, summarize=False, for_save=False):
++                        c = self.copy()
++                        c.is_summary = summarize
++                        if hasattr(c.condition, "resolve_expression"):
++                            c.condition = c.condition.resolve_expression(
++                                query, allow_joins, reuse, summarize, False
++)
+         c.result = c.result.resolve_expression(
+-            query, allow_joins, reuse, summarize, for_save
+-        )
++        query, allow_joins, reuse, summarize, for_save
++                )
+         return c
+ 
+-    def as_sql(self, compiler, connection, template=None, **extra_context):
++def as_sql(self, compiler, connection, template=None, **extra_context):
++        print("Debug: Entering as_sql method")
+         connection.ops.check_expression_support(self)
+         template_params = extra_context
+         sql_params = []
+@@ -1304,10 +1308,11 @@ class When(Expression):
+         result_sql, result_params = compiler.compile(self.result)
+         template_params["result"] = result_sql
+         sql_params.extend(result_params)
++        print("Debug: template =", template, "template_params =", template_params)
+         template = template or self.template
+         return template % template_params, sql_params
+ 
+-    def get_group_by_cols(self, alias=None):
++def get_group_by_cols(self, alias=None):
+         # This is not a complete expression and cannot be used in GROUP BY.
+         cols = []
+         for source in self.get_source_expressions():
+@@ -1327,16 +1332,17 @@ class Case(SQLiteNumericMixin, Expression):
+                 THEN 'negative'
+             ELSE 'zero'
+         END
+-    """
+-
+-    template = "CASE %(cases)s ELSE %(default)s END"
+-    case_joiner = " "
+-
+-    def __init__(self, *cases, default=None, output_field=None, **extra):
+-        if not all(isinstance(case, When) for case in cases):
+-            raise TypeError("Positional arguments must all be When objects.")
+-        super().__init__(output_field)
+-        self.cases = list(cases)
++        """
++    
++        template = "CASE %(cases)s ELSE %(default)s END"
++            case_joiner = " "
++        
++            def __init__(self, *cases, default=None, output_field=None, **extra):
++                if not all(isinstance(case, When) for case in cases):
++                                print("Debug: Initializing Case with cases =", cases)
++                            raise TypeError("Positional arguments must all be When objects.")
++            super().__init__(output_field)
++            self.cases = list(cases)
+         self.default = self._parse_expressions(default)[0]
+         self.extra = extra
+ 
+@@ -1355,6 +1361,7 @@ class Case(SQLiteNumericMixin, Expression):
+     def set_source_expressions(self, exprs):
+         *self.cases, self.default = exprs
+ 
++        print("Debug: Processing When expression =", case)
+     def resolve_expression(
+         self, query=None, allow_joins=True, reuse=None, summarize=False, for_save=False
+     ):
+diff --git a/test_case_fix.py b/test_case_fix.py
+new file mode 100644
+index 0000000000..6024801d21
+--- /dev/null
++++ b/test_case_fix.py
+@@ -0,0 +1,42 @@
++import os
++import django
++from django.conf import settings
++from django.db.models import Case, When, Value, BooleanField, Q
++from django.db import connection
++
++# Configure minimal Django settings
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "test_settings")
++if not settings.configured:
++    settings.configure(
++        INSTALLED_APPS=[
++            "django.contrib.auth",
++            "django.contrib.contenttypes",
++        ],
++        DATABASES={
++            "default": {
++                "ENGINE": "django.db.backends.sqlite3",
++                "NAME": ":memory:",
++            }
++        },
++    )
++
++# Initialize Django
++django.setup()
++
++# Import User model after Django setup
++from django.contrib.auth.models import User
++
++# Test the Case expression with ~Q(pk__in=[])
++try:
++    queryset = User.objects.annotate(
++        _a=Case(
++            When(~Q(pk__in=[]), then=Value(True)),
++            default=Value(False),
++            output_field=BooleanField(),
++        )
++    ).order_by("-_a").values("pk")
++    # Print the raw SQL query
++    print("Generated SQL:", str(queryset.query))
++    print("Query executed successfully:", queryset)
++except Exception as e:
++    print("Error:", e)

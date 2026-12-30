@@ -1,0 +1,32 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..6664a90ecc
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,26 @@
++from sympy import symbols, exp, sinh, Piecewise
++from sympy.core.cache import clear_cache
++
++# Define symbols
++x, y, z = symbols('x y z')
++
++# Clear cache and create expression
++clear_cache()
++expr = exp(sinh(Piecewise((x, y > x), (y, True)) / z))
++
++# Attempt substitution
++try:
++    print(expr.subs({1: 1.0}))
++except Exception as e:
++    print(f"Error: {e}")
++
++# Clear cache and redefine symbols with assumptions
++clear_cache()
++x, y, z = symbols('x y z', real=True)
++expr = exp(sinh(Piecewise((x, y > x), (y, True)) / z))
++
++# Attempt substitution again
++try:
++    print(expr.subs({1: 1.0}))
++except Exception as e:
++    print(f"Error: {e}")

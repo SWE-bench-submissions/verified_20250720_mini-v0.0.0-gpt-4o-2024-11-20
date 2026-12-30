@@ -1,0 +1,75 @@
+diff --git a/sklearn/compose/_column_transformer.py b/sklearn/compose/_column_transformer.py
+index 4eddd12b1..3667a7c72 100644
+--- a/sklearn/compose/_column_transformer.py
++++ b/sklearn/compose/_column_transformer.py
+@@ -301,7 +301,9 @@ class ColumnTransformer(TransformerMixin, _BaseComposition):
+             if trans not in {"passthrough", "drop"}
+         )
+         for trans in transformers:
+-            _safe_set_output(trans, transform=transform)
++            if hasattr(self, "_remainder") and callable(self._remainder[1]):
++                        _safe_set_output(self._remainder[1], transform=transform)
++                        _safe_set_output(self._remainder[1], transform=transform)
+ 
+         return self
+ 
+diff --git a/test_remainder_set_output.py b/test_remainder_set_output.py
+new file mode 100644
+index 000000000..9a7d97687
+--- /dev/null
++++ b/test_remainder_set_output.py
+@@ -0,0 +1,21 @@
++import pandas as pd
++from sklearn.compose import make_column_selector, make_column_transformer
++from sklearn.feature_selection import VarianceThreshold
++
++# Test case from the PR description
++df = pd.DataFrame({"a": [True, False, True], "b": [1, 2, 3]})
++out1 = make_column_transformer(
++    (VarianceThreshold(), make_column_selector(dtype_include=bool)),
++    remainder=VarianceThreshold(),
++    verbose_feature_names_out=False,
++).set_output(transform="pandas").fit_transform(df)
++print("Output 1:")
++print(out1)
++
++out2 = make_column_transformer(
++    (VarianceThreshold(), make_column_selector(dtype_include=bool)),
++    (VarianceThreshold(), make_column_selector(dtype_exclude=bool)),
++    verbose_feature_names_out=False,
++).set_output(transform="pandas").fit_transform(df)
++print("Output 2:")
++print(out2)
+diff --git a/test_remainder_with_estimator.py b/test_remainder_with_estimator.py
+new file mode 100644
+index 000000000..8cd3f42b5
+--- /dev/null
++++ b/test_remainder_with_estimator.py
+@@ -0,0 +1,27 @@
++import pandas as pd
++import numpy as np
++from sklearn.compose import ColumnTransformer, make_column_selector
++from sklearn.feature_selection import VarianceThreshold
++from sklearn.utils._testing import assert_array_equal
++
++# Test case for remainder as an estimator
++df = pd.DataFrame({"a": [True, False, True], "b": [1, 2, 3]})
++ct = ColumnTransformer(
++    [("bool_selector", VarianceThreshold(), make_column_selector(dtype_include=bool))],
++    remainder=VarianceThreshold(),
++    verbose_feature_names_out=False,
++)
++
++# Fit and transform without set_output
++X_trans = ct.fit_transform(df)
++assert isinstance(X_trans, np.ndarray)
++
++# Apply set_output and transform
++ct.set_output(transform="pandas")
++X_trans_pandas = ct.transform(df)
++assert isinstance(X_trans_pandas, pd.DataFrame)
++
++# Check if the output matches the expected DataFrame
++expected_df = pd.DataFrame({"a": [True, False, True], "b": [1, 2, 3]})
++assert_array_equal(X_trans_pandas.values, expected_df.values)
++assert_array_equal(X_trans_pandas.columns, expected_df.columns)

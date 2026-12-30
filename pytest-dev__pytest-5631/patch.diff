@@ -1,0 +1,34 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..dd105370f
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,10 @@
++import numpy as np
++from unittest.mock import patch
++
++@patch(target='os.path', new=np.array([-5.5, 3.0]))
++def test_function():
++    pass
++
++if __name__ == "__main__":
++    import pytest
++    pytest.main(["-q", "reproduce_issue.py"])
+diff --git a/src/_pytest/compat.py b/src/_pytest/compat.py
+index d238061b4..e92beee6b 100644
+--- a/src/_pytest/compat.py
++++ b/src/_pytest/compat.py
+@@ -1,3 +1,4 @@
++import numpy as np
+ """
+ python version compatibility code
+ """
+@@ -68,7 +69,7 @@ def num_mock_patch_args(function):
+     if any(mock_modules):
+         sentinels = [m.DEFAULT for m in mock_modules if m is not None]
+         return len(
+-            [p for p in patchings if not p.attribute_name and p.new in sentinels]
++            [p for p in patchings if not p.attribute_name and any((p.new is sentinel) or (isinstance(p.new, np.ndarray) and np.array_equal(p.new, sentinel)) for sentinel in sentinels)]
+         )
+     return len(patchings)
+ 

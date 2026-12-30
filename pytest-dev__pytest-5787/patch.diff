@@ -1,0 +1,293 @@
+diff --git a/no_xdist_output.log b/no_xdist_output.log
+new file mode 100644
+index 000000000..5815cd9ea
+--- /dev/null
++++ b/no_xdist_output.log
+@@ -0,0 +1,19 @@
++INTERNALERROR> Traceback (most recent call last):
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/main.py", line 279, in wrap_session
++INTERNALERROR>     config._do_configure()
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/config/__init__.py", line 1118, in _do_configure
++INTERNALERROR>     self.hook.pytest_configure.call_historic(kwargs=dict(config=self))
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_hooks.py", line 534, in call_historic
++INTERNALERROR>     res = self._hookexec(self.name, self._hookimpls.copy(), kwargs, False)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_manager.py", line 120, in _hookexec
++INTERNALERROR>     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 167, in _multicall
++INTERNALERROR>     raise exception
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 121, in _multicall
++INTERNALERROR>     res = hook_impl.function(*args)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/xdist/plugin.py", line 259, in pytest_configure
++INTERNALERROR>     config.issue_config_time_warning(warning, 2)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/config/__init__.py", line 1532, in issue_config_time_warning
++INTERNALERROR>     warnings.warn(warning, stacklevel=stacklevel)
++INTERNALERROR> DeprecationWarning: The --rsyncdir command line argument and rsyncdirs config variable are deprecated.
++INTERNALERROR> The rsync feature will be removed in pytest-xdist 4.0.
+diff --git a/specific_tests.log b/specific_tests.log
+new file mode 100644
+index 000000000..48695304a
+--- /dev/null
++++ b/specific_tests.log
+@@ -0,0 +1,84 @@
++============================= test session starts ==============================
++platform linux -- Python 3.9.20, pytest-8.3.5, pluggy-1.6.0
++rootdir: /testbed
++configfile: tox.ini
++plugins: xdist-3.6.1, hypothesis-6.131.28
++collected 2 items
++
++testing/test_chained_exceptions.py FF                                    [100%]
++
++=================================== FAILURES ===================================
++_______________________ test_chained_exception_with_from _______________________
++
++    def test_chained_exception_with_from():
++        try:
++            try:
++>               raise ValueError(11)
++E               ValueError: 11
++
++testing/test_chained_exceptions.py:4: ValueError
++
++The above exception was the direct cause of the following exception:
++
++    def test_chained_exception_with_from():
++        try:
++            try:
++                raise ValueError(11)
++            except Exception as e1:
++>               raise ValueError(12) from e1
++E               ValueError: 12
++
++testing/test_chained_exceptions.py:6: ValueError
++
++The above exception was the direct cause of the following exception:
++
++    def test_chained_exception_with_from():
++        try:
++            try:
++                raise ValueError(11)
++            except Exception as e1:
++                raise ValueError(12) from e1
++        except Exception as e2:
++>           raise ValueError(13) from e2
++E           ValueError: 13
++
++testing/test_chained_exceptions.py:8: ValueError
++_____________________ test_chained_exception_without_from ______________________
++
++    def test_chained_exception_without_from():
++        try:
++            try:
++>               raise ValueError(21)
++E               ValueError: 21
++
++testing/test_chained_exceptions.py:14: ValueError
++
++During handling of the above exception, another exception occurred:
++
++    def test_chained_exception_without_from():
++        try:
++            try:
++                raise ValueError(21)
++            except Exception:
++>               raise ValueError(22)
++E               ValueError: 22
++
++testing/test_chained_exceptions.py:16: ValueError
++
++During handling of the above exception, another exception occurred:
++
++    def test_chained_exception_without_from():
++        try:
++            try:
++                raise ValueError(21)
++            except Exception:
++                raise ValueError(22)
++        except Exception:
++>           raise ValueError(23)
++E           ValueError: 23
++
++testing/test_chained_exceptions.py:18: ValueError
++=========================== short test summary info ============================
++FAILED testing/test_chained_exceptions.py::test_chained_exception_with_from
++FAILED testing/test_chained_exceptions.py::test_chained_exception_without_from
++============================== 2 failed in 0.13s ===============================
+diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py
+index 9b78dca38..097148c2a 100644
+--- a/src/_pytest/nodes.py
++++ b/src/_pytest/nodes.py
+@@ -275,6 +275,7 @@ class Node:
+             abspath = True
+ 
+         return excinfo.getrepr(
++        chain=True,
+             funcargs=True,
+             abspath=abspath,
+             showlocals=self.config.getoption("showlocals", False),
+diff --git a/testing/test_chained_exceptions.py b/testing/test_chained_exceptions.py
+new file mode 100644
+index 000000000..700ac6c6f
+--- /dev/null
++++ b/testing/test_chained_exceptions.py
+@@ -0,0 +1,18 @@
++def test_chained_exception_with_from():
++    try:
++        try:
++            raise ValueError(11)
++        except Exception as e1:
++            raise ValueError(12) from e1
++    except Exception as e2:
++        raise ValueError(13) from e2
++
++
++def test_chained_exception_without_from():
++    try:
++        try:
++            raise ValueError(21)
++        except Exception:
++            raise ValueError(22)
++    except Exception:
++        raise ValueError(23)
+diff --git a/tox.ini b/tox.ini
+index 15360826f..b9850e15d 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -156,6 +156,7 @@ filterwarnings =
+     ignore::_pytest.warning_types.PytestUnknownMarkWarning
+ pytester_example_dir = testing/example_scripts
+ markers =
++    filterwarnings
+     # dummy markers for testing
+     foo
+     bar
+diff --git a/xdist_output.log b/xdist_output.log
+new file mode 100644
+index 000000000..d37aee83c
+--- /dev/null
++++ b/xdist_output.log
+@@ -0,0 +1,124 @@
++============================= test session starts ==============================
++platform linux -- Python 3.9.20, pytest-8.3.5, pluggy-1.6.0
++rootdir: /testbed
++configfile: tox.ini
++testpaths: testing
++plugins: xdist-3.6.1
++created: 8/8 workers
++8 workers [1298 items]
++
++.s..sssFFs......F..F........ssF..FF....F......F...F....F...F..F.......ss [  5%]
++Fs.sF.s....F....F.F.......F......F....F....F.....F....FF...FF.F.....F... [ 11%]
++FFF.............F.F.....FFF...F.....FF..FFFFFFFFF.FFFFFFF.F.......F.F... [ 16%]
++.FF......F...sF.FFF.FFF....FFFF..sFFF.FFFFFFF.F.F.....F..F..........s..F [ 22%]
++........F.INTERNALERROR> def worker_internal_error(
++INTERNALERROR>         self, node: WorkerController, formatted_error: str
++INTERNALERROR>     ) -> None:
++INTERNALERROR>         """
++INTERNALERROR>         pytest_internalerror() was called on the worker.
++INTERNALERROR>     
++INTERNALERROR>         pytest_internalerror() arguments are an excinfo and an excrepr, which can't
++INTERNALERROR>         be serialized, so we go with a poor man's solution of raising an exception
++INTERNALERROR>         here ourselves using the formatted message.
++INTERNALERROR>         """
++INTERNALERROR>         self._active_nodes.remove(node)
++INTERNALERROR>         try:
++INTERNALERROR> >           assert False, formatted_error
++INTERNALERROR> E           AssertionError: Traceback (most recent call last):
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/main.py", line 283, in wrap_session
++INTERNALERROR> E                 session.exitstatus = doit(config, session) or 0
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/main.py", line 337, in _main
++INTERNALERROR> E                 config.hook.pytest_runtestloop(session=session)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_hooks.py", line 512, in __call__
++INTERNALERROR> E                 return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_manager.py", line 120, in _hookexec
++INTERNALERROR> E                 return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 167, in _multicall
++INTERNALERROR> E                 raise exception
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 139, in _multicall
++INTERNALERROR> E                 teardown.throw(exception)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/logging.py", line 803, in pytest_runtestloop
++INTERNALERROR> E                 return (yield)  # Run all the tests.
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 139, in _multicall
++INTERNALERROR> E                 teardown.throw(exception)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/terminal.py", line 673, in pytest_runtestloop
++INTERNALERROR> E                 result = yield
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 121, in _multicall
++INTERNALERROR> E                 res = hook_impl.function(*args)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/xdist/remote.py", line 174, in pytest_runtestloop
++INTERNALERROR> E                 self.run_one_test()
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/xdist/remote.py", line 195, in run_one_test
++INTERNALERROR> E                 self.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_hooks.py", line 512, in __call__
++INTERNALERROR> E                 return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_manager.py", line 120, in _hookexec
++INTERNALERROR> E                 return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 167, in _multicall
++INTERNALERROR> E                 raise exception
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 139, in _multicall
++INTERNALERROR> E                 teardown.throw(exception)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/assertion/__init__.py", line 176, in pytest_runtest_protocol
++INTERNALERROR> E                 return (yield)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 139, in _multicall
++INTERNALERROR> E                 teardown.throw(exception)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/unittest.py", line 429, in pytest_runtest_protocol
++INTERNALERROR> E                 res = yield
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 139, in _multicall
++INTERNALERROR> E                 teardown.throw(exception)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/faulthandler.py", line 88, in pytest_runtest_protocol
++INTERNALERROR> E                 return (yield)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 121, in _multicall
++INTERNALERROR> E                 res = hook_impl.function(*args)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/runner.py", line 113, in pytest_runtest_protocol
++INTERNALERROR> E                 runtestprotocol(item, nextitem=nextitem)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/runner.py", line 132, in runtestprotocol
++INTERNALERROR> E                 reports.append(call_and_report(item, "call", log))
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/runner.py", line 246, in call_and_report
++INTERNALERROR> E                 ihook.pytest_runtest_logreport(report=report)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_hooks.py", line 512, in __call__
++INTERNALERROR> E                 return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_manager.py", line 120, in _hookexec
++INTERNALERROR> E                 return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 167, in _multicall
++INTERNALERROR> E                 raise exception
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 121, in _multicall
++INTERNALERROR> E                 res = hook_impl.function(*args)
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/terminal.py", line 619, in pytest_runtest_logreport
++INTERNALERROR> E                 if self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0:
++INTERNALERROR> E               File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/config/__init__.py", line 1757, in get_verbosity
++INTERNALERROR> E                 ini_name = Config._verbosity_ini_name(verbosity_type)
++INTERNALERROR> E             AttributeError: 'int' object has no attribute '_verbosity_ini_name'
++INTERNALERROR> E           assert False
++INTERNALERROR> 
++INTERNALERROR> /opt/miniconda3/envs/testbed/lib/python3.9/site-packages/xdist/dsession.py:232: AssertionError
++INTERNALERROR> Traceback (most recent call last):
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/main.py", line 283, in wrap_session
++INTERNALERROR>     session.exitstatus = doit(config, session) or 0
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/main.py", line 337, in _main
++INTERNALERROR>     config.hook.pytest_runtestloop(session=session)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_hooks.py", line 512, in __call__
++INTERNALERROR>     return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_manager.py", line 120, in _hookexec
++INTERNALERROR>     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 167, in _multicall
++INTERNALERROR>     raise exception
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 139, in _multicall
++INTERNALERROR>     teardown.throw(exception)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/logging.py", line 803, in pytest_runtestloop
++INTERNALERROR>     return (yield)  # Run all the tests.
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 139, in _multicall
++INTERNALERROR>     teardown.throw(exception)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/_pytest/terminal.py", line 673, in pytest_runtestloop
++INTERNALERROR>     result = yield
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/pluggy/_callers.py", line 121, in _multicall
++INTERNALERROR>     res = hook_impl.function(*args)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/xdist/dsession.py", line 138, in pytest_runtestloop
++INTERNALERROR>     self.loop_once()
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/xdist/dsession.py", line 163, in loop_once
++INTERNALERROR>     call(**kwargs)
++INTERNALERROR>   File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/xdist/dsession.py", line 217, in worker_workerfinished
++INTERNALERROR>     assert not crashitem, (crashitem, node)
++INTERNALERROR> AssertionError: ('testing/test_monkeypatch.py::TestSetattrWithImportPath::test_string_expression_class', <WorkerController gw6>)
++INTERNALERROR> assert not 'testing/test_monkeypatch.py::TestSetattrWithImportPath::test_string_expression_class'
++
++============ 89 failed, 194 passed, 15 skipped, 83 errors in 6.04s =============

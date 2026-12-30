@@ -1,0 +1,79 @@
+diff --git a/sympy/polys/densetools.py b/sympy/polys/densetools.py
+index f057824642..1e0594801c 100644
+--- a/sympy/polys/densetools.py
++++ b/sympy/polys/densetools.py
+@@ -1221,6 +1221,7 @@ def _rec_clear_denoms(g, v, K0, K1):
+ 
+ 
+ def dmp_clear_denoms(f, u, K0, K1=None, convert=False):
++    f = dmp_strip(f, u)
+     """
+     Clear denominators, i.e. transform ``K_0`` to ``K_1``.
+ 
+diff --git a/sympy/polys/polyclasses.py b/sympy/polys/polyclasses.py
+index 238a0f0b25..2472d1dcb5 100644
+--- a/sympy/polys/polyclasses.py
++++ b/sympy/polys/polyclasses.py
+@@ -1,3 +1,14 @@
++from sympy.polys.densebasic import dmp_negative_p
++from sympy.polys.densebasic import dmp_degree_list
++from sympy.polys.densebasic import dmp_degree_in
++from sympy.polys.densebasic import dup_degree
++from sympy.polys.densebasic import dup_strip
++from sympy.polys.densebasic import dmp_from_sympy
++from sympy.polys.densebasic import dmp_convert
++from sympy.polys.densebasic import dup_convert
++from sympy.polys.densebasic import dmp_normal
++from sympy.polys.densebasic import dup_normal
++from sympy.polys.densebasic import dmp_validate
+ """OO layer for several polynomial representations. """
+ 
+ 
+@@ -36,7 +47,6 @@ def _perify_factors(per, result, include):
+         else:
+             return factors
+ 
+-from sympy.polys.densebasic import (
+     dmp_validate,
+     dup_normal, dmp_normal,
+     dup_convert, dmp_convert,
+@@ -57,7 +67,7 @@ def _perify_factors(per, result, include):
+     dmp_terms_gcd,
+     dmp_list_terms, dmp_exclude,
+     dmp_slice_in, dmp_permute,
+-    dmp_to_tuple,)
++    dmp_to_tuple,
+ 
+ from sympy.polys.densearith import (
+     dmp_add_ground,
+@@ -841,7 +851,6 @@ def count_complex_roots(f, inf=None, sup=None):
+     @property
+     def is_zero(f):
+         """Returns ``True`` if ``f`` is a zero polynomial. """
+-        return dmp_zero_p(f.rep, f.lev)
+ 
+     @property
+     def is_one(f):
+@@ -1761,3 +1770,5 @@ def __ge__(f, g):
+ 
+     def __bool__(f):
+         return bool(f.rep)
++from sympy.polys.densebasic import dmp_strip, dmp_validate, dmp_validate
++from sympy.polys.densebasic import dmp_validate, dmp_validate
+diff --git a/test_clear_denoms.py b/test_clear_denoms.py
+new file mode 100644
+index 0000000000..5492ae6660
+--- /dev/null
++++ b/test_clear_denoms.py
+@@ -0,0 +1,11 @@
++from sympy import symbols, Poly, sympify
++
++x = symbols("x")
++f = Poly(sympify("-117968192370600*18**(1/3)/(217603955769048*(24201 + 253*sqrt(9165))**(1/3) + 2273005839412*sqrt(9165)*(24201 + 253*sqrt(9165))**(1/3)) - 15720318185*2**(2/3)*3**(1/3)*(24201 + 253*sqrt(9165))**(2/3)/(217603955769048*(24201 + 253*sqrt(9165))**(1/3) + 2273005839412*sqrt(9165)*(24201 + 253*sqrt(9165))**(1/3)) + 15720318185*12**(1/3)*(24201 + 253*sqrt(9165))**(2/3)/(217603955769048*(24201 + 253*sqrt(9165))**(1/3) + 2273005839412*sqrt(9165)*(24201 + 253*sqrt(9165))**(1/3)) + 117968192370600*2**(1/3)*3**(2/3)/(217603955769048*(24201 + 253*sqrt(9165))**(1/3) + 2273005839412*sqrt(9165)*(24201 + 253*sqrt(9165))**(1/3))"), x)
++coeff, bad_poly = f.clear_denoms()
++
++print("Coefficient:", coeff)
++print("Bad Poly:", bad_poly)
++print("Bad Poly is_zero:", bad_poly.is_zero)
++print("Bad Poly as_expr:", bad_poly.as_expr())
++print("as_expr is_zero:", bad_poly.as_expr().is_zero)

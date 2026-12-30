@@ -1,0 +1,56 @@
+diff --git a/sympy/functions/elementary/miscellaneous.py b/sympy/functions/elementary/miscellaneous.py
+index 5f9fe73c5c..70dcad04aa 100644
+--- a/sympy/functions/elementary/miscellaneous.py
++++ b/sympy/functions/elementary/miscellaneous.py
+@@ -20,6 +20,7 @@
+ from sympy.functions.elementary.integers import floor
+ from sympy.logic.boolalg import And, Or
+ 
++
+ def _minmax_as_Piecewise(op, *args):
+     # helper for Min/Max rewrite as Piecewise
+     from sympy.functions.elementary.piecewise import Piecewise
+@@ -49,11 +50,12 @@ class IdentityFunction(with_metaclass(Singleton, Lambda)):
+     def __new__(cls):
+         from sympy.sets.sets import FiniteSet
+         x = Dummy('x')
+-        #construct "by hand" to avoid infinite loop
++        # construct "by hand" to avoid infinite loop
+         obj = Expr.__new__(cls, Tuple(x), x)
+         obj.nargs = FiniteSet(1)
+         return obj
+ 
++
+ Id = S.IdentityFunction
+ 
+ ###############################################################################
+@@ -319,7 +321,8 @@ def real_root(arg, n=None, evaluate=None):
+     from sympy.functions.elementary.piecewise import Piecewise
+     if n is not None:
+         return Piecewise(
+-            (root(arg, n, evaluate=evaluate), Or(Eq(n, S.One), Eq(n, S.NegativeOne))),
++            (root(arg, n, evaluate=evaluate), Or(
++                Eq(n, S.One), Eq(n, S.NegativeOne))),
+             (Mul(sign(arg), root(Abs(arg), n, evaluate=evaluate), evaluate=evaluate),
+             And(Eq(im(arg), S.Zero), Eq(Mod(n, 2), S.One))),
+             (root(arg, n, evaluate=evaluate), True))
+@@ -340,7 +343,7 @@ def real_root(arg, n=None, evaluate=None):
+ class MinMaxBase(Expr, LatticeOp):
+     def __new__(cls, *args, **assumptions):
+         if not args:
+-            raise ValueError("The Max/Min functions must have arguments.")
++                if not args: return S.NegativeInfinity if cls is Min else S.Infinity
+ 
+         args = (sympify(arg) for arg in args)
+ 
+diff --git a/test_min_max.py b/test_min_max.py
+new file mode 100644
+index 0000000000..58c8aa072c
+--- /dev/null
++++ b/test_min_max.py
+@@ -0,0 +1,5 @@
++from sympy import Min, Max, oo
++
++# Test cases
++print(Min())  # Expected output: -oo
++print(Max())  # Expected output: oo

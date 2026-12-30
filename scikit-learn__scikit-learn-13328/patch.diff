@@ -1,0 +1,35 @@
+diff --git a/sklearn/linear_model/huber.py b/sklearn/linear_model/huber.py
+index 65c686400..649e449ca 100644
+--- a/sklearn/linear_model/huber.py
++++ b/sklearn/linear_model/huber.py
+@@ -250,8 +250,8 @@ class HuberRegressor(LinearModel, RegressorMixin, BaseEstimator):
+         -------
+         self : object
+         """
+-        X, y = check_X_y(
+-            X, y, copy=False, accept_sparse=['csr'], y_numeric=True)
++        if X.dtype == bool:
++            X = X.astype(float)
+         if sample_weight is not None:
+             sample_weight = np.array(sample_weight)
+             check_consistent_length(y, sample_weight)
+diff --git a/test_huber_boolean_fix.py b/test_huber_boolean_fix.py
+new file mode 100644
+index 000000000..0ec524623
+--- /dev/null
++++ b/test_huber_boolean_fix.py
+@@ -0,0 +1,14 @@
++import numpy as np
++from sklearn.linear_model import HuberRegressor
++from sklearn.datasets import make_regression
++
++# Generate random data
++X, y, coef = make_regression(n_samples=200, n_features=2, noise=4.0, coef=True, random_state=0)
++X_bool = X > 0  # Convert to boolean
++
++# Test HuberRegressor with boolean input
++try:
++    huber = HuberRegressor().fit(X_bool, y)
++    print("Test passed: HuberRegressor successfully handled boolean input.")
++except TypeError as e:
++    print(f"Test failed: {e}")

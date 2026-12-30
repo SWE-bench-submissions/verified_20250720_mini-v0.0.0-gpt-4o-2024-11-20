@@ -1,0 +1,51 @@
+diff --git a/django/views/generic/base.py b/django/views/generic/base.py
+index ea5baca08d..b550adda13 100644
+--- a/django/views/generic/base.py
++++ b/django/views/generic/base.py
+@@ -1,3 +1,5 @@
++from django.utils.encoding import force_str
++from django.utils.functional import SimpleLazyObject
+ import logging
+ import warnings
+ from functools import update_wrapper
+@@ -24,6 +26,7 @@ class ContextMixin:
+     extra_context = None
+ 
+     def get_context_data(self, **kwargs):
++        kwargs = {key: force_str(value) if isinstance(value, SimpleLazyObject) else value for key, value in kwargs.items()}
+         kwargs.setdefault('view', self)
+         if self.extra_context is not None:
+             kwargs.update(self.extra_context)
+diff --git a/test_context_data.py b/test_context_data.py
+new file mode 100644
+index 0000000000..cfe3dd94ae
+--- /dev/null
++++ b/test_context_data.py
+@@ -0,0 +1,27 @@
++from django.conf import settings
++settings.configure(DEBUG=True, DEFAULT_CHARSET="utf-8")
++
++from django.http import HttpRequest
++from django.utils.functional import SimpleLazyObject
++from django.views.generic.base import TemplateView
++
++class MockAccount:
++    def __init__(self, slug):
++        self.slug = slug
++
++def get_object_or_404(model, slug):
++    if slug == "valid-slug":
++        return MockAccount(slug)
++    raise ValueError("Object not found")
++
++
++class OfferView(TemplateView):
++    template_name = "offers/offer.html"
++
++# Simulate a request with a SimpleLazyObject in kwargs
++request = HttpRequest()
++view = OfferView()
++kwargs = {"offer_slug": SimpleLazyObject(lambda: "valid-slug")}
++context = view.get_context_data(**kwargs)
++print("Type of offer_slug:", type(context["offer_slug"]))
++print(context)

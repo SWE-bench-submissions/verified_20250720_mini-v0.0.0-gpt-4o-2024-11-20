@@ -1,0 +1,151 @@
+diff --git a/pylint/pyreverse/inspector.py b/pylint/pyreverse/inspector.py
+index 8fa122022..147e873cd 100644
+--- a/pylint/pyreverse/inspector.py
++++ b/pylint/pyreverse/inspector.py
+@@ -137,45 +137,52 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
+         * optionally tag the node with a unique id
+         """
+         if hasattr(node, "locals_type"):
+-            return
+-        node.locals_type = collections.defaultdict(list)
+-        node.depends = []
+-        if self.tag:
+-            node.uid = self.generate_id()
+-
++    return
++    node.locals_type = collections.defaultdict(list)
++    node.depends = []
++    if self.tag:
++    node.uid = self.generate_id()
++    
+     def visit_classdef(self, node):
+-        """visit an astroid.Class node
+-
+-        * set the locals_type and instance_attrs_type mappings
+-        * set the implements list and build it
+-        * optionally tag the node with a unique id
+-        """
+-        if hasattr(node, "locals_type"):
+-            return
+-        node.locals_type = collections.defaultdict(list)
+-        if self.tag:
+-            node.uid = self.generate_id()
+-        # resolve ancestors
+-        for baseobj in node.ancestors(recurs=False):
+-            specializations = getattr(baseobj, "specializations", [])
+-            specializations.append(node)
+-            baseobj.specializations = specializations
+-        # resolve instance attributes
+-        node.instance_attrs_type = collections.defaultdict(list)
+-        for assignattrs in node.instance_attrs.values():
+-            for assignattr in assignattrs:
+-                if not isinstance(assignattr, astroid.Unknown):
+-                    self.handle_assignattr_type(assignattr, node)
+-        # resolve implemented interface
+-        try:
+-            node.implements = list(interfaces(node, self.inherited_interfaces))
+-        except astroid.InferenceError:
+-            node.implements = ()
+-
++    """visit an astroid.Class node
++    
++    * set the locals_type and instance_attrs_type mappings
++    * set the implements list and build it
++    * optionally tag the node with a unique id
++    """
++    if hasattr(node, "locals_type"):
++    return
++    node.locals_type = collections.defaultdict(list)
++    if self.tag:
++    node.uid = self.generate_id()
++    # resolve ancestors
++    for baseobj in node.ancestors(recurs=False):
++    specializations = getattr(baseobj, "specializations", [])
++    specializations.append(node)
++    baseobj.specializations = specializations
++    # resolve instance attributes
++    print(f"Processing class: {node.name}, attributes: {node.instance_attrs}")
++    node.instance_attrs_type = collections.defaultdict(list)
++    for assignattrs in node.instance_attrs.values():
++    for assignattr in assignattrs:
++    if not isinstance(assignattr, astroid.Unknown):
++    self.handle_assignattr_type(assignattr, node)
++    # resolve implemented interface
++    try:
++    node.implements = list(interfaces(node, self.inherited_interfaces))
++    except astroid.InferenceError:
++    print(f"Methods in class {node.name}: {node.mymethods()}")
++    node.implements = ()
++    for func in node.mymethods():
++    self.visit_functiondef(func)
++    
+     def visit_functiondef(self, node):
+-        """visit an astroid.Function node
++    """visit an astroid.Function node
+ 
++        if node.name == "__init__":
++            print(f"__init__ arguments: {node.args.args}, annotations: {node.args.annotations}")
+         * set the locals_type mapping
++        print(f"Processing function: {node.name}, arguments: {node.args.args}")
+         * optionally tag the node with a unique id
+         """
+         if hasattr(node, "locals_type"):
+@@ -227,6 +234,17 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
+     def handle_assignattr_type(node, parent):
+         """handle an astroid.assignattr node
+ 
++        # Check if the node involves typing constructs and infer accordingly
++        print(f"Node type: {type(node)}, is Subscript: {isinstance(node, astroid.Subscript)}")
++        print(f"Processing node: {node}, parent: {parent}")
++        if isinstance(node, astroid.Subscript):
++            try:
++                inferred = list(astroid.brain.brain_typing.infer_typing_attr(node))
++                if inferred:
++                    parent.instance_attrs_type[node.attrname] = inferred
++                    return
++            except astroid.exceptions.UseInferenceDefault:
++                pass
+         handle instance_attrs_type
+         """
+         try:
+diff --git a/temp_test_file.py b/temp_test_file.py
+new file mode 100644
+index 000000000..64032ee71
+--- /dev/null
++++ b/temp_test_file.py
+@@ -0,0 +1,4 @@
++
++class C:
++    def __init__(self, a: str = None):
++        self.a = a
+diff --git a/test_type_hints.py b/test_type_hints.py
+new file mode 100644
+index 000000000..53a0a0bd8
+--- /dev/null
++++ b/test_type_hints.py
+@@ -0,0 +1,25 @@
++from pylint.pyreverse.inspector import project_from_files
++from pylint.pyreverse.inspector import Linker
++
++# Test case: Class with type hints
++code = """
++class C:
++    def __init__(self, a: str = None):
++        self.a = a
++"""
++
++# Write the code to a temporary file
++with open("temp_test_file.py", "w") as f:
++    f.write(code)
++
++# Analyze the file
++project = project_from_files(["temp_test_file.py"])
++# Create a linker to process the project
++linker = Linker(project)
++linker.visit_project(project)
++for module in project.modules:
++    for cls in module.get_children():
++        if cls.name == "C":
++            print(f"Class {cls.name} attributes:")
++            for attr, types in cls.instance_attrs_type.items():
++                print(f"  {attr}: {types}")

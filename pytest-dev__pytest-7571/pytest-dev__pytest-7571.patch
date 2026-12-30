@@ -1,0 +1,32 @@
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index a3f0310735..ee13e9ff5d 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -348,6 +348,10 @@ def _print_NoneToken(self, arg):
+ 
+ 
+ class PythonCodePrinter(AbstractPythonCodePrinter):
++    def _print_Indexed(self, expr):
++        base, *index = expr.args
++        return "{}[{}]".format(str(base), ", ".join([self._print(ind) for ind in index]))
++
+ 
+     def _print_sign(self, e):
+         return '(0.0 if {e} == 0 else {f}(1, {e}))'.format(
+diff --git a/test_indexed_printer.py b/test_indexed_printer.py
+new file mode 100644
+index 0000000000..d22613d2de
+--- /dev/null
++++ b/test_indexed_printer.py
+@@ -0,0 +1,11 @@
++from sympy import IndexedBase, pycode
++
++# Define an IndexedBase object
++p = IndexedBase("p")
++
++# Test single index
++print(pycode(p[0]))
++
++# Test multi-dimensional indices
++print(pycode(p[0, 1]))
++print(pycode(p[0, 1, 2]))

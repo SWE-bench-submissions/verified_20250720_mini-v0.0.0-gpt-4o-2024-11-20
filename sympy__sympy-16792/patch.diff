@@ -1,0 +1,103 @@
+diff --git a/sympy/utilities/autowrap.py b/sympy/utilities/autowrap.py
+index bd6afb12d1..cc09f1bd00 100644
+--- a/sympy/utilities/autowrap.py
++++ b/sympy/utilities/autowrap.py
+@@ -135,10 +135,12 @@ def _generate_code(self, main_routine, routines):
+ 
+     def wrap_code(self, routine, helpers=None):
+         helpers = helpers or []
++        print("wrap_code method (line 136) invoked.")
+         if self.filepath:
+             workdir = os.path.abspath(self.filepath)
+         else:
+             workdir = tempfile.mkdtemp("_sympy_compile")
++        print("Temporary directory (line 136):", workdir)
+         if not os.access(workdir, os.F_OK):
+             os.mkdir(workdir)
+         oldwork = os.getcwd()
+@@ -154,10 +156,10 @@ def wrap_code(self, routine, helpers=None):
+             CodeWrapper._module_counter += 1
+             os.chdir(oldwork)
+             if not self.filepath:
+-                try:
+-                    shutil.rmtree(workdir)
+-                except OSError:
+-                    # Could be some issues on Windows
++#                try:
++##                    shutil.rmtree(workdir)
++#                except OSError:
++#                    # Could be some issues on Windows
+                     pass
+ 
+         return self._get_wrapped_function(mod, routine.name)
+@@ -445,7 +447,7 @@ def _prototype_arg(self, arg):
+             self._need_numpy = True
+             ndim = len(arg.dimensions)
+             mtype = np_types[t]
+-            return mat_dec.format(mtype=mtype, ndim=ndim, name=self._string_var(arg.name))
++            return "%s *%s" % (t, self._string_var(arg.name))
+         else:
+             return "%s %s" % (t, self._string_var(arg.name))
+ 
+@@ -810,6 +812,9 @@ def command(self):
+ 
+     def wrap_code(self, routines, helpers=None):
+         # This routine overrides CodeWrapper because we can't assume funcname == routines[0].name
++        print("wrap_code method invoked.")
++        with open("/tmp/autowrap_debug_path.txt", "w") as f: f.write("Debugging autowrap execution.")
++        with open("/tmp/autowrap_debug_path.txt", "w") as f: f.write("Temporary directory: " + tempfile.mkdtemp("_sympy_compile"))
+         # Therefore we have to break the CodeWrapper private API.
+         # There isn't an obvious way to extend multi-expr support to
+         # the other autowrap backends, so we limit this change to ufuncify.
+@@ -818,7 +823,9 @@ def wrap_code(self, routines, helpers=None):
+         funcname = 'wrapped_' + str(id(routines) + id(helpers))
+ 
+         workdir = self.filepath or tempfile.mkdtemp("_sympy_compile")
++        with open("/tmp/autowrap_debug_path.txt", "w") as f: f.write(workdir)
+         if not os.access(workdir, os.F_OK):
++            print("Temporary directory:", workdir)
+             os.mkdir(workdir)
+         oldwork = os.getcwd()
+         os.chdir(workdir)
+diff --git a/sympy/utilities/codegen.py b/sympy/utilities/codegen.py
+index f0befb2bd7..769c716d90 100644
+--- a/sympy/utilities/codegen.py
++++ b/sympy/utilities/codegen.py
+@@ -892,6 +892,7 @@ def _get_header(self):
+         return code_lines
+ 
+     def get_prototype(self, routine):
++        print("get_prototype method invoked.")
+         """Returns a string for the function prototype of the routine.
+ 
+         If the routine has multiple result objects, an CodeGenError is
+@@ -910,7 +911,9 @@ def get_prototype(self, routine):
+         type_args = []
+         for arg in routine.arguments:
+             name = self.printer.doprint(arg.name)
++                                                    print(f"Argument details: {arg.__dict__}")
+             if arg.dimensions or isinstance(arg, ResultBase):
++                print(f"Argument: {name}, Dimensions: {arg.dimensions}")
+                 type_args.append((arg.get_datatype('C'), "*%s" % name))
+             else:
+                 type_args.append((arg.get_datatype('C'), name))
+diff --git a/test_autowrap_issue.py b/test_autowrap_issue.py
+new file mode 100644
+index 0000000000..f7b72e8cfb
+--- /dev/null
++++ b/test_autowrap_issue.py
+@@ -0,0 +1,14 @@
++from sympy.utilities.autowrap import autowrap
++from sympy import MatrixSymbol
++import numpy as np
++
++# Define the array argument and the expression
++x = MatrixSymbol('x', 2, 1)
++expr = 1.0
++
++# Use autowrap with the Cython backend
++f = autowrap(expr, args=(x,), backend='cython')
++
++# Test the function with an array input
++result = f(np.array([[1.0], [2.0]]))
++print("Result:", result)

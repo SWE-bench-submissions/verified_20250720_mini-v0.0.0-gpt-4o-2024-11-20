@@ -1,0 +1,47 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..8f18a290d
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,23 @@
++import numpy as np
++import scipy
++from sklearn.svm import SVR
++
++# Training data
++x_train = np.array([[0, 1, 0, 0],
++                    [0, 0, 0, 1],
++                    [0, 0, 1, 0],
++                    [0, 0, 0, 1]])
++y_train = np.array([0.04, 0.04, 0.10, 0.16])
++
++# Model initialization
++model = SVR(C=316.227766017, cache_size=200, coef0=0.0, degree=3, epsilon=0.1,
++            gamma=1.0, kernel='linear', max_iter=15000,
++            shrinking=True, tol=0.001, verbose=False)
++
++# Dense x_train has no error
++model.fit(x_train, y_train)
++
++# Convert to sparse and fit
++x_train_sparse = scipy.sparse.csr_matrix(x_train)
++model.fit(x_train_sparse, y_train)
++print("Test passed: No ZeroDivisionError")
+diff --git a/sklearn/svm/base.py b/sklearn/svm/base.py
+index 64cebe837..a8e0527c5 100644
+--- a/sklearn/svm/base.py
++++ b/sklearn/svm/base.py
+@@ -285,8 +285,13 @@ class BaseLibSVM(BaseEstimator, metaclass=ABCMeta):
+         else:  # regression
+             n_class = 1
+         n_SV = self.support_vectors_.shape[0]
++        print("n_class value:", n_class)
++        if n_class == 0: print("n_class is 0, avoiding division"); dual_coef_indptr = np.array([], dtype=np.int32); return
++        if n_class == 0: dual_coef_indptr = np.array([], dtype=np.int32); return
+ 
+         dual_coef_indices = np.tile(np.arange(n_SV), n_class)
++        if n_class == 0: dual_coef_indptr = np.array([], dtype=np.int32); return
++        if n_class == 0: n_class = 1  # Avoid division by zero
+         dual_coef_indptr = np.arange(0, dual_coef_indices.size + 1,
+                                      dual_coef_indices.size / n_class)
+         self.dual_coef_ = sp.csr_matrix(

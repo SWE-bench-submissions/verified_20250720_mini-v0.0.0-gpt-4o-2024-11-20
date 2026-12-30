@@ -1,0 +1,132 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index 80189c344c..a06e170469 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -1494,3 +1494,18 @@ def __str__(self):
+ 
+     def __repr__(self):
+         return "S.Complexes"
++
++    def _eval_is_subset(self, other):
++        """
++        Evaluate whether this ImageSet is a subset of another set.
++        """
++        from sympy.sets.sets import Reals
++        if other == Reals:
++            # Check if the base set is a subset of Reals
++            base_set = self.base_set
++            if base_set.is_subset(Reals):
++                # Check if the transformation produces only real values
++                expr = self.lamda.expr
++                if expr.is_real:
++                    return True
++        return None
+diff --git a/sympy/sets/handlers/intersection.py b/sympy/sets/handlers/intersection.py
+index c54dc8f72a..c1388aab76 100644
+--- a/sympy/sets/handlers/intersection.py
++++ b/sympy/sets/handlers/intersection.py
+@@ -220,16 +220,16 @@ def intersection_sets(a, b): # noqa:F811
+     return a
+ 
+ 
+-@dispatch(ImageSet, Set)  # type: ignore # noqa:F811
+-def intersection_sets(self, other): # noqa:F811
++    @dispatch(ImageSet, Set)  # type: ignore # noqa:F811
++    def intersection_sets(self, other): # noqa:F811
+     from sympy.solvers.diophantine import diophantine
+-
++    
+     # Only handle the straight-forward univariate case
+     if (len(self.lamda.variables) > 1
+-            or self.lamda.signature != self.lamda.variables):
+-        return None
++    or self.lamda.signature != self.lamda.variables):
++    return None
+     base_set = self.base_sets[0]
+-
++    
+     # Intersection between ImageSets with Integers as base set
+     # For {f(n) : n in Integers} & {g(m) : m in Integers} we solve the
+     # diophantine equations f(n)=g(m).
+@@ -238,29 +238,29 @@ def intersection_sets(self, other): # noqa:F811
+     # If the solutions for n are {n_1, n_2, ..., n_k} then we return
+     # {f(n_i) : 1 <= i <= k}.
+     if base_set is S.Integers:
+-        gm = None
+-        if isinstance(other, ImageSet) and other.base_sets == (S.Integers,):
+-            gm = other.lamda.expr
+-            var = other.lamda.variables[0]
+-            # Symbol of second ImageSet lambda must be distinct from first
+-            m = Dummy('m')
+-            gm = gm.subs(var, m)
+-        elif other is S.Integers:
+-            m = gm = Dummy('m')
+-        if gm is not None:
+-            fn = self.lamda.expr
+-            n = self.lamda.variables[0]
+-            try:
+-                solns = list(diophantine(fn - gm, syms=(n, m), permute=True))
+-            except (TypeError, NotImplementedError):
+-                # TypeError if equation not polynomial with rational coeff.
+-                # NotImplementedError if correct format but no solver.
+-                return
+-            # 3 cases are possible for solns:
+-            # - empty set,
+-            # - one or more parametric (infinite) solutions,
+-            # - a finite number of (non-parametric) solution couples.
+-            # Among those, there is one type of solution set that is
++    gm = None
++    if isinstance(other, ImageSet) and other.base_sets == (S.Integers,):
++    gm = other.lamda.expr
++    var = other.lamda.variables[0]
++    # Symbol of second ImageSet lambda must be distinct from first
++    m = Dummy('m')
++    gm = gm.subs(var, m)
++    elif other is S.Integers:
++    m = gm = Dummy('m')
++    if gm is not None:
++    fn = self.lamda.expr
++    n = self.lamda.variables[0]
++    try:
++    solns = list(diophantine(fn - gm, syms=(n, m), permute=True))
++    except (TypeError, NotImplementedError):
++    # TypeError if equation not polynomial with rational coeff.
++    # NotImplementedError if correct format but no solver.
++    return
++    # 3 cases are possible for solns:
++    # - empty set,
++    # - one or more parametric (infinite) solutions,
++    # - a finite number of (non-parametric) solution couples.
++    # Among those, there is one type of solution set that is
+             # not helpful here: multiple parametric solutions.
+             if len(solns) == 0:
+                 return EmptySet
+@@ -488,3 +488,13 @@ def intersection_sets(a, b): # noqa:F811
+ @dispatch(Naturals, Interval)  # type: ignore # noqa:F811
+ def intersection_sets(a, b): # noqa:F811
+     return _intlike_interval(a, b)
++
++        if other is S.Reals:
++        print("Debug: Handling intersection with Reals")
++        print("Debug: Handling intersection with Reals")
++        # Check if the base set is a subset of Reals
++        if base_set.is_subset(S.Reals):
++        # Check if the transformation produces only real values
++            if self.lamda.expr.is_real:
++                return self
++        return S.EmptySet
+diff --git a/test_imageset_subset.py b/test_imageset_subset.py
+new file mode 100644
+index 0000000000..89a81066d4
+--- /dev/null
++++ b/test_imageset_subset.py
+@@ -0,0 +1,9 @@
++from sympy import Symbol, S, I, Lambda, imageset
++
++n = Symbol("n")
++S1 = imageset(Lambda(n, n + (n - 1)*(n + 1)*I), S.Integers)
++
++# Test cases
++print(2 in S1)  # Expected: False
++print(2 in S1.intersect(S.Reals))  # Expected: False
++print(S1.intersect(S.Reals))  # Expected: {-1, 1}

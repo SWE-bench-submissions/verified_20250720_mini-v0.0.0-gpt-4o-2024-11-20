@@ -1,0 +1,92 @@
+diff --git a/pylint/lint/expand_modules.py b/pylint/lint/expand_modules.py
+index 5cacc0371..b91de7a40 100644
+--- a/pylint/lint/expand_modules.py
++++ b/pylint/lint/expand_modules.py
+@@ -51,14 +51,16 @@ def _is_ignored_file(
+     ignore_list: list[str],
+     ignore_list_re: list[Pattern[str]],
+     ignore_list_paths_re: list[Pattern[str]],
+-) -> bool:
++    ) -> bool:
+     basename = os.path.basename(element)
++        for pattern in ignore_list_paths_re:
++        print("Evaluating pattern: {}, against element: {}".format(pattern.pattern, element))
+     return (
+-        basename in ignore_list
+-        or _is_in_ignore_list_re(basename, ignore_list_re)
+-        or _is_in_ignore_list_re(element, ignore_list_paths_re)
++    basename in ignore_list or
++    _is_in_ignore_list_re(basename, ignore_list_re) or
++    _is_in_ignore_list_re(element, ignore_list_paths_re)
+     )
+-
++    
+ 
+ def expand_modules(
+     files_or_modules: Sequence[str],
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index e2bbf061e..53c835966 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -593,6 +593,7 @@ class PyLinter(
+             ):
+                 skip_subtrees: list[str] = []
+                 for root, _, files in os.walk(something):
++                    print("Processing directory:", root)
+                     if any(root.startswith(s) for s in skip_subtrees):
+                         # Skip subtree of already discovered package.
+                         continue
+diff --git a/src/gen/ignored_file.py b/src/gen/ignored_file.py
+new file mode 100644
+index 000000000..41294e942
+--- /dev/null
++++ b/src/gen/ignored_file.py
+@@ -0,0 +1 @@
++# This file should be ignored
+diff --git a/src/included_file.py b/src/included_file.py
+new file mode 100644
+index 000000000..9e452cd80
+--- /dev/null
++++ b/src/included_file.py
+@@ -0,0 +1 @@
++# This file should be included
+diff --git a/test_ignore_paths.py b/test_ignore_paths.py
+new file mode 100644
+index 000000000..c6878df97
+--- /dev/null
++++ b/test_ignore_paths.py
+@@ -0,0 +1,34 @@
++import os
++import re
++import pathlib
++from pylint.lint.pylinter import PyLinter
++
++# Helper function to transform ignore-paths into regex patterns
++def transform_ignore_paths(value):
++    patterns = []
++    for pattern in value:
++        patterns.append(
++            re.compile(
++                str(pathlib.PureWindowsPath(pattern)).replace("\\", "\\\\")
++                + "|"
++                + pathlib.PureWindowsPath(pattern).as_posix()
++            )
++        )
++    return patterns
++
++# Create a sample directory structure
++os.makedirs("src/gen", exist_ok=True)
++with open("src/gen/ignored_file.py", "w") as f:
++    f.write("# This file should be ignored\n")
++
++with open("src/included_file.py", "w") as f:
++    f.write("# This file should be included\n")
++
++# Initialize PyLinter with transformed ignore-paths
++linter = PyLinter()
++linter.config.ignore_paths = transform_ignore_paths([r"^src/gen/.*$"])
++linter.open()
++
++# Discover files recursively
++files = list(linter._discover_files(["src"]))
++print("Discovered files:", files)

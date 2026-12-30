@@ -1,0 +1,91 @@
+diff --git a/doc/conf.py b/doc/conf.py
+index 8da5f4b16..810e05fac 100644
+--- a/doc/conf.py
++++ b/doc/conf.py
+@@ -184,3 +184,10 @@ def setup(app):
+     app.info = lambda *args, **kwargs: logger.info(*args, **kwargs)
+     app.warn = lambda *args, **kwargs: logger.warning(*args, **kwargs)
+     app.debug = lambda *args, **kwargs: logger.debug(*args, **kwargs)
++
++from docutils.parsers.rst import roles
++
++def python_role(name, rawtext, text, lineno, inliner, options={}, content=[]):
++    return [nodes.literal(text, text)], []
++
++roles.register_local_role('python', python_role)
+diff --git a/doc/tutorial/describing-code.rst b/doc/tutorial/describing-code.rst
+index 57f1b2008..de4c7aff3 100644
+--- a/doc/tutorial/describing-code.rst
++++ b/doc/tutorial/describing-code.rst
+@@ -273,3 +273,17 @@ as follows:
+    Cross reference to :cpp:type:`CustomList`.
+ 
+ Which would produce a hyperlink to the previous definition: :cpp:type:`CustomList`.
++
++.. role:: python(code)
++   :language: python
++   :class: highlight
++
++Inline Code Example
++-------------------
++
++
++Inline :python:`def foo(1 + 2 + None + "abc"): pass` code block
++
++.. code-block:: python
++
++   def foo(1 + 2 + None + "abc"): pass
+diff --git a/sphinx/highlighting.py b/sphinx/highlighting.py
+index a7e5e4940..f4085270a 100644
+--- a/sphinx/highlighting.py
++++ b/sphinx/highlighting.py
+@@ -135,14 +135,17 @@ class PygmentsBridge:
+ 
+     def highlight_block(self, source: str, lang: str, opts: Dict = None,
+                         force: bool = False, location: Any = None, **kwargs: Any) -> str:
++        logger.info("highlight_block: source = %s, lang = %s", source, lang)
+         if not isinstance(source, str):
+             source = source.decode()
+ 
+         lexer = self.get_lexer(source, lang, opts, force, location)
+ 
+         # highlight via Pygments
++        hlsource = ""
+         formatter = self.get_formatter(**kwargs)
+         try:
++            logger.info("highlight_block: hlsource = %s", hlsource)
+             hlsource = highlight(source, lexer, formatter)
+         except ErrorToken:
+             # this is most probably not the selected language,
+diff --git a/sphinx/writers/latex.py b/sphinx/writers/latex.py
+index e0c7d56f8..fb62c1822 100644
+--- a/sphinx/writers/latex.py
++++ b/sphinx/writers/latex.py
+@@ -721,10 +721,12 @@ class LaTeXTranslator(SphinxTranslator):
+         pass
+ 
+     def visit_desc_inline(self, node: Element) -> None:
+-        self.body.append(r'\sphinxcode{\sphinxupquote{')
++        self.body.append(r"\sphinxcode{\sphinxupquote{" + node.astext().strip().strip() + "}}")
++        logger.info("visit_desc_inline: node.astext() = %s", node.astext())
+ 
+     def depart_desc_inline(self, node: Element) -> None:
+-        self.body.append('}}')
++        pass
++
+ 
+     # Nodes for high-level structure in signatures
+     ##############################################
+diff --git a/tox.ini b/tox.ini
+index 105a02597..90ada0821 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -29,7 +29,7 @@ setenv =
+     PYTHONWARNINGS = all
+     PYTEST_ADDOPTS = {env:PYTEST_ADDOPTS:} --color yes
+ commands=
+-    python -X dev -X warn_default_encoding -m pytest --durations 25 {posargs}
++    python -X dev -X warn_default_encoding -m pytest -rA --durations 25 {posargs}
+ 
+ [testenv:du-latest]
+ commands =

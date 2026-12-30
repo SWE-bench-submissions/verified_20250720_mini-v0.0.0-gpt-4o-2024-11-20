@@ -1,0 +1,132 @@
+diff --git a/debug_wcs.py b/debug_wcs.py
+new file mode 100644
+index 0000000000..6b49ab046b
+--- /dev/null
++++ b/debug_wcs.py
+@@ -0,0 +1,39 @@
++import numpy as np
++import astropy.wcs
++
++# Define the WCS header
++wcs_header = {
++    "WCSAXES": 3,
++    "NAXIS": 3,
++    "NAXIS1": 100,
++    "NAXIS2": 25,
++    "NAXIS3": 2,
++    "CTYPE1": "RA--TAN",
++    "CTYPE2": "DEC--TAN",
++    "CTYPE3": "WAVE",
++    "CRPIX1": 50.5,
++    "CRPIX2": 13.0,
++    "CRPIX3": 1.0,
++    "PC1_1": 1.0,
++    "PC1_2": 0.0,
++    "PC1_3": 0.0,
++    "PC2_1": 0.0,
++    "PC2_2": 1.0,
++    "PC2_3": 0.0,
++    "CDELT1": 5,
++    "CDELT2": 5,
++    "CDELT3": 0.055,
++    "CUNIT1": "deg",
++    "CUNIT2": "deg",
++    "CUNIT3": "Angstrom",
++    "RADESYS": "ICRS",
++    "EQUINOX": 2000.0
++}
++
++# Attempt to create the WCS object
++try:
++    fits_wcs = astropy.wcs.WCS(header=wcs_header, relax=True)
++    print("WCS object created successfully.")
++    print(fits_wcs)
++except Exception as e:
++    print("Error creating WCS object:", e)
+diff --git a/debug_wcs_minimal.py b/debug_wcs_minimal.py
+new file mode 100644
+index 0000000000..ec2e5ea04c
+--- /dev/null
++++ b/debug_wcs_minimal.py
+@@ -0,0 +1,32 @@
++import numpy as np
++import astropy.wcs
++
++# Define a minimal WCS header with only celestial axes
++wcs_header = {
++    "WCSAXES": 2,
++    "CTYPE1": "RA--TAN",
++    "CRPIX1": 50.5,
++    "CTYPE2": "DEC--TAN",
++    "CRPIX2": 13.0,
++    "CRVAL1": 0.0,
++    "CRVAL2": 0.0,
++    "PC2_1": 0.0,
++    "PC2_2": 1.0,
++    "CDELT2": 5,
++    "CUNIT2": "deg",
++    "PC1_1": 1.0, "PC1_2": 0.0, "PC2_1": 0.0, "PC2_2": 1.0,
++    "PC1_2": 0.0,
++    "CDELT1": 5,
++    "CUNIT1": "deg",
++}
++
++# Print the WCS header
++print("WCS Header:", wcs_header)
++
++# Attempt to create the WCS object
++try:
++    fits_wcs = astropy.wcs.WCS(header=wcs_header, relax=True)
++    print("Minimal WCS object created successfully.")
++    print(fits_wcs)
++except Exception as e:
++    print("Error creating minimal WCS object:", e)
+diff --git a/pyproject.toml b/pyproject.toml
+index 7a3b85fc92..83f08ed124 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -1,5 +1,5 @@
+ [build-system]
+-requires = ["setuptools",
++requires = ["setuptools==68.0.0",
+             "setuptools_scm>=6.2",
+             "wheel",
+             "cython==0.29.30",
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..09ed47e192
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,32 @@
++import numpy as np
++import astropy.wcs
++from astropy.coordinates import SkyCoord
++import astropy.units as u
++from astropy.wcs.wcsapi import SlicedLowLevelWCS, HighLevelWCSWrapper
++
++# Define the WCS header
++nx = 100
++ny = 25
++nz = 2
++wcs_header = {
++    "WCSAXES": 3,
++    "CTYPE1": "RA--TAN",
++    "CTYPE2": "DEC--TAN",
++    "CTYPE3": "WAVE",
++    "CRPIX1": (nx + 1)/2,
++    "CRPIX2": (ny + 1)/2,
++    "CRPIX3": 1.0,
++    "PC1_1": 1.0,
++    "PC1_2": 0.0,
++    "PC1_3": 0.0,
++    "PC2_1": 0.0,
++    "PC2_2": 1.0,
++    "PC2_3": 0.0,
++    "CDELT1": 5,
++    "CDELT2": 5,
++    "CDELT3": 0.055,
++    "CUNIT1": "deg",
++    "CUNIT2": "deg",
++    "CUNIT3": "Angstrom"
++}
++print("WCS Header:", wcs_header)
