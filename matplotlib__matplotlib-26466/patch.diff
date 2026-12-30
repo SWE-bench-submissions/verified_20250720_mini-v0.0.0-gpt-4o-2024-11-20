@@ -1,0 +1,50 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 934c5677ac..bc24caf0ab 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -705,6 +705,7 @@ class Axes(_AxesBase):
+                  arrowprops=None, annotation_clip=None, **kwargs):
+         # Signature must match Annotation. This is verified in
+         # test_annotate_signature().
++        xy = np.array(xy, copy=True)
+         a = mtext.Annotation(text, xy, xytext=xytext, xycoords=xycoords,
+                              textcoords=textcoords, arrowprops=arrowprops,
+                              annotation_clip=annotation_clip, **kwargs)
+diff --git a/test_annotate_fix.py b/test_annotate_fix.py
+new file mode 100644
+index 0000000000..0e91bfe8d0
+--- /dev/null
++++ b/test_annotate_fix.py
+@@ -0,0 +1,28 @@
++import matplotlib.pyplot as plt
++import numpy as np
++
++# Create a figure and axis
++fig, ax = plt.subplots()
++
++# Define initial and final points
++xy_0 = np.array((-4, 1))
++xy_f = np.array((-1, 1))
++
++# Add an annotation with the original array
++ax.annotate(text='', xy=xy_0, xytext=xy_f, arrowprops=dict(arrowstyle='<->'))
++
++# Modify the original array
++xy_0[1] = 3
++
++# Define new points and add another annotation
++xy_0_new = np.array((1, 1))
++xy_f_new = np.array((4, 1))
++ax.annotate(text='', xy=xy_0_new, xytext=xy_f_new, arrowprops=dict(arrowstyle='<->'))
++
++# Modify the new array
++xy_0_new[1] = 3
++
++# Set axis limits and show the plot
++ax.set_xlim(-5, 5)
++ax.set_ylim(-3, 3)
++plt.savefig("test_annotate_fix_output.png")
+diff --git a/test_annotate_fix_output.png b/test_annotate_fix_output.png
+new file mode 100644
+index 0000000000..cab3de41ff
+Binary files /dev/null and b/test_annotate_fix_output.png differ

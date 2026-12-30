@@ -1,0 +1,69 @@
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index b4c38368bf..b5658402ab 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -2332,6 +2332,13 @@ class SubFigure(FigureBase):
+ 
+ @_docstring.interpd
+ class Figure(FigureBase):
++    def __getstate__(self):
++        state = self.__dict__.copy()
++        state.pop("_align_label_groups", None)
++        return state
++    def __setstate__(self, state):
++        self.__dict__.update(state)
++        self._align_label_groups = {"x": cbook.Grouper(), "y": cbook.Grouper()}
+     """
+     The top level container for all the plot elements.
+ 
+@@ -3159,6 +3166,7 @@ None}, default: None
+     def __getstate__(self):
+         state = super().__getstate__()
+ 
++        state.pop("_align_label_groups", None)
+         # The canvas cannot currently be pickled, but this has the benefit
+         # of meaning that a figure can be detached from one canvas, and
+         # re-attached to another.
+diff --git a/test_pickle_fix.py b/test_pickle_fix.py
+new file mode 100644
+index 0000000000..11613246e6
+--- /dev/null
++++ b/test_pickle_fix.py
+@@ -0,0 +1,37 @@
++import matplotlib.pyplot as plt
++import pickle
++
++# Create a figure and add subplots
++fig = plt.figure()
++ax1 = fig.add_subplot(211)
++ax2 = fig.add_subplot(212)
++
++# Add some data and labels
++time = [0, 1, 2, 3, 4]
++speed = [40000, 4300, 4500, 4700, 4800]
++acc = [10, 11, 12, 13, 14]
++ax1.plot(time, speed)
++ax1.set_ylabel('speed')
++ax2.plot(time, acc)
++ax2.set_ylabel('acc')
++
++# Align labels and attempt to pickle
++fig.align_labels()
++print("Before pickling:", "_align_label_groups" in fig.__dict__)
++
++try:
++
++    pickle.dumps(fig)
++
++    print("Pickling successful!")
++
++except Exception as e:
++
++    print(f"Pickling failed: {e}")
++
++print("After pickling:", "_align_label_groups" in fig.__dict__)
++try:
++    pickle.dumps(fig)
++    print("Pickling successful!")
++except Exception as e:
++    print(f"Pickling failed: {e}")

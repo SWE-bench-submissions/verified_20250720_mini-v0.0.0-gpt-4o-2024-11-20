@@ -1,0 +1,80 @@
+diff --git a/django/core/management/commands/runserver.py b/django/core/management/commands/runserver.py
+index d9fb088350..c1b8243c1a 100644
+--- a/django/core/management/commands/runserver.py
++++ b/django/core/management/commands/runserver.py
+@@ -115,6 +115,10 @@ class Command(BaseCommand):
+         quit_command = 'CTRL-BREAK' if sys.platform == 'win32' else 'CONTROL-C'
+ 
+         self.stdout.write("Performing system checks...\n\n")
++        if options.get('skip_checks'):
++            print("DEBUG: --skip-checks option recognized.")
++             self.stdout.write("Skipping system checks and migration checks as requested.\n\n")
++             return
+         self.check(display_num_errors=True)
+         # Need to check migrations here, so can't use the
+         # requires_migrations_check attribute.
+diff --git a/manage.py b/manage.py
+new file mode 100644
+index 0000000000..2fb39583a0
+--- /dev/null
++++ b/manage.py
+@@ -0,0 +1,15 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
++    try:
++        from django.core.management import execute_from_command_line
++    except ImportError as exc:
++        raise ImportError(
++            "Couldn't import Django. Are you sure it's installed and "
++            "available on your PYTHONPATH environment variable? Did you "
++            "forget to activate a virtual environment?"
++        ) from exc
++    execute_from_command_line(sys.argv)
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..6ed07a8700
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,4 @@
++SECRET_KEY = 'dummy_secret_key'
++DEBUG = True
++ALLOWED_HOSTS = ['*']
++INSTALLED_APPS = []
+diff --git a/test_runserver_skip_checks.py b/test_runserver_skip_checks.py
+new file mode 100644
+index 0000000000..9c205fc872
+--- /dev/null
++++ b/test_runserver_skip_checks.py
+@@ -0,0 +1,28 @@
++import os
++import subprocess
++
++def test_runserver_with_skip_checks():
++    print("Testing runserver with --skip-checks...")
++    result = subprocess.run(
++        ["python", "manage.py", "runserver", "--skip-checks"],
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        text=True
++    )
++    print(result.stdout)
++    print(result.stderr)
++
++def test_runserver_without_skip_checks():
++    print("Testing runserver without --skip-checks...")
++    result = subprocess.run(
++        ["python", "manage.py", "runserver"],
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        text=True
++    )
++    print(result.stdout)
++    print(result.stderr)
++
++if __name__ == "__main__":
++    test_runserver_with_skip_checks()
++    test_runserver_without_skip_checks()

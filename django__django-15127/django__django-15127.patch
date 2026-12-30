@@ -1,0 +1,62 @@
+diff --git a/analyze_formula.py b/analyze_formula.py
+new file mode 100644
+index 0000000000..d70b4a450f
+--- /dev/null
++++ b/analyze_formula.py
+@@ -0,0 +1,20 @@
++# Script to analyze the quaternion-to-rotation matrix formula
++from sympy import symbols, cos, sin, Matrix
++
++# Define symbolic variables
++x = symbols('x')
++c = cos(x/2)
++s = sin(x/2)
++
++# Quaternion components
++q0, q1, q2, q3 = c, s, 0, 0
++
++# Rotation matrix formula
++rotation_matrix = Matrix([
++    [1 - 2*(q2**2 + q3**2), 2*(q1*q2 - q3*q0), 2*(q1*q3 + q2*q0)],
++    [2*(q1*q2 + q3*q0), 1 - 2*(q1**2 + q3**2), 2*(q2*q3 - q1*q0)],
++    [2*(q1*q3 - q2*q0), 2*(q2*q3 + q1*q0), 1 - 2*(q1**2 + q2**2)]
++])
++
++print("Expected Rotation Matrix:")
++print(rotation_matrix)
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..663c55d774
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,30 @@
++from sympy import symbols, cos, sin, trigsimp
++from sympy.algebras.quaternion import Quaternion
++
++# Define the symbolic variable
++x = symbols('x')
++
++# Create a quaternion
++
++q = Quaternion(cos(x/2), sin(x/2), 0, 0)
++
++
++print("Rotation Matrix (Before Simplification):")
++print(q.to_rotation_matrix())
++
++# Generate the rotation matrix
++
++from sympy import cos, sin
++rotation_matrix = q.to_rotation_matrix()
++rotation_matrix = rotation_matrix.subs(cos(x), cos(x/2)**2 - sin(x/2)**2).subs(sin(x), 2*sin(x/2)*cos(x/2))
++print("Rotation Matrix (With Substitutions):")
++print(rotation_matrix)
++
++from sympy import simplify
++print("Derived cos(x):", simplify(cos(x)))
++print("Derived sin(x):", simplify(sin(x)))
++rotation_matrix = trigsimp(q.to_rotation_matrix())
++
++# Print the result
++print("Rotation Matrix:")
++print(rotation_matrix)

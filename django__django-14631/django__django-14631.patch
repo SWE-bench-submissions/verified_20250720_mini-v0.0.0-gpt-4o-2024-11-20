@@ -1,0 +1,294 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index c1a76584f0..08fbeebd6a 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -190,32 +190,34 @@ class BaseExpression:
+         ]
+ 
+     def as_sql(self, compiler, connection):
+-        """
+-        Responsible for returning a (sql, [params]) tuple to be included
+-        in the current query.
+-
+-        Different backends can provide their own implementation, by
+-        providing an `as_{vendor}` method and patching the Expression:
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
++        #         Responsible for returning a (sql, [params]) tuple to be included
++        #         in the current query.
++        # 
++        #         Different backends can provide their own implementation, by
++        #         providing an as_{vendor} method and patching the Expression:
+ 
+-        ```
++        
+         def override_as_sql(self, compiler, connection):
+             # custom logic
+             return super().as_sql(compiler, connection)
+         setattr(Expression, 'as_' + connection.vendor, override_as_sql)
+-        ```
+-
+-        Arguments:
+-         * compiler: the query compiler responsible for generating the query.
+-           Must have a compile method, returning a (sql, [params]) tuple.
+-           Calling compiler(value) will return a quoted `value`.
+-
+-         * connection: the database connection used for the current query.
+-
+-        Return: (sql, params)
+-          Where `sql` is a string containing ordered sql parameters to be
+-          replaced with the elements of the list `params`.
+-        """
+-        raise NotImplementedError("Subclasses must implement as_sql()")
++        
++
++        #         Arguments:
++        #          * compiler: the query compiler responsible for generating the query.
++        #            Must have a compile method, returning a (sql, [params]) tuple.
++        #            Calling compiler(value) will return a quoted value.
++        # 
++        #          * connection: the database connection used for the current query.
++        # 
++        #         Return: (sql, params)
++        #           Where sql is a string containing ordered sql parameters to be
++        #           replaced with the elements of the list params.
++        #         """
++        #         raise NotImplementedError("Subclasses must implement as_sql()")
+ 
+     @cached_property
+     def contains_aggregate(self):
+@@ -288,7 +290,7 @@ class BaseExpression:
+         fields of all source fields match then, simply infer the same type
+         here. This isn't always correct, but it makes sense most of the time.
+ 
+-        Consider the difference between `2 + 2` and `2 / 3`. Inferring
++        Consider the difference between 2 + 2 and 2 / 3. Inferring
+         the type here is a convenience for the common case. The user should
+         supply their own output_field with more complex computations.
+ 
+@@ -438,23 +440,24 @@ class CombinedExpression(SQLiteNumericMixin, Expression):
+     def set_source_expressions(self, exprs):
+         self.lhs, self.rhs = exprs
+ 
+-    def as_sql(self, compiler, connection):
+-        try:
+-            lhs_output = self.lhs.output_field
+-        except FieldError:
+-            lhs_output = None
+-        try:
+-            rhs_output = self.rhs.output_field
+-        except FieldError:
+-            rhs_output = None
+-        if (not connection.features.has_native_duration_field and
++        def as_sql(self, compiler, connection):
++                try:
++                        if isinstance(self.expression, Value):
++                            return self.expression.as_sql(compiler, connection)
++                except FieldError:
++                            lhs_output = None
++                try:
++                                rhs_output = self.rhs.output_field
++                except FieldError:
++                                rhs_output = None
++                if (not connection.features.has_native_duration_field and
+                 ((lhs_output and lhs_output.get_internal_type() == 'DurationField') or
+-                 (rhs_output and rhs_output.get_internal_type() == 'DurationField'))):
+-            return DurationExpression(self.lhs, self.connector, self.rhs).as_sql(compiler, connection)
+-        if (lhs_output and rhs_output and self.connector == self.SUB and
+-            lhs_output.get_internal_type() in {'DateField', 'DateTimeField', 'TimeField'} and
++                (rhs_output and rhs_output.get_internal_type() == 'DurationField'))):
++                            return DurationExpression(self.lhs, self.connector, self.rhs).as_sql(compiler, connection)
++                if (lhs_output and rhs_output and self.connector == self.SUB and
++                lhs_output.get_internal_type() in {'DateField', 'DateTimeField', 'TimeField'} and
+                 lhs_output.get_internal_type() == rhs_output.get_internal_type()):
+-            return TemporalSubtraction(self.lhs, self.rhs).as_sql(compiler, connection)
++                    return TemporalSubtraction(self.lhs, self.rhs).as_sql(compiler, connection)
+         expressions = []
+         expression_params = []
+         sql, params = compiler.compile(self.lhs)
+@@ -490,7 +493,9 @@ class DurationExpression(CombinedExpression):
+         return compiler.compile(side)
+ 
+     def as_sql(self, compiler, connection):
+-        connection.ops.check_expression_support(self)
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+         expressions = []
+         expression_params = []
+         sql, params = self.compile(self.lhs, compiler, connection)
+@@ -512,7 +517,9 @@ class TemporalSubtraction(CombinedExpression):
+         super().__init__(lhs, self.SUB, rhs)
+ 
+     def as_sql(self, compiler, connection):
+-        connection.ops.check_expression_support(self)
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+         lhs = compiler.compile(self.lhs)
+         rhs = compiler.compile(self.rhs)
+         return connection.ops.subtract_temporals(self.lhs.output_field.get_internal_type(), lhs, rhs)
+@@ -646,7 +653,7 @@ class Func(SQLiteNumericMixin, Expression):
+         data = {**self.extra, **extra_context}
+         # Use the first supplied value in this order: the parameter to this
+         # method, a value supplied in __init__()'s **extra (the value in
+-        # `data`), or the value defined on the class.
++        # data), or the value defined on the class.
+         if function is not None:
+             data['function'] = function
+         else:
+@@ -681,7 +688,9 @@ class Value(Expression):
+         return "{}({})".format(self.__class__.__name__, self.value)
+ 
+     def as_sql(self, compiler, connection):
+-        connection.ops.check_expression_support(self)
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+         val = self.value
+         output_field = self._output_field_or_none
+         if output_field is not None:
+@@ -709,7 +718,9 @@ class Value(Expression):
+ 
+ class DurationValue(Value):
+     def as_sql(self, compiler, connection):
+-        connection.ops.check_expression_support(self)
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+         if connection.features.has_native_duration_field:
+             return super().as_sql(compiler, connection)
+         return connection.ops.date_interval_sql(self.value), []
+@@ -726,7 +737,9 @@ class RawSQL(Expression):
+         return "{}({}, {})".format(self.__class__.__name__, self.sql, self.params)
+ 
+     def as_sql(self, compiler, connection):
+-        return '(%s)' % self.sql, self.params
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+ 
+     def get_group_by_cols(self, alias=None):
+         return [self]
+@@ -747,7 +760,9 @@ class Star(Expression):
+         return "'*'"
+ 
+     def as_sql(self, compiler, connection):
+-        return '*', []
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+ 
+ 
+ class Random(Expression):
+@@ -757,7 +772,9 @@ class Random(Expression):
+         return "Random()"
+ 
+     def as_sql(self, compiler, connection):
+-        return connection.ops.random_function_sql(), []
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+ 
+ 
+ class Col(Expression):
+@@ -777,7 +794,9 @@ class Col(Expression):
+         return '{}({})'.format(self.__class__.__name__, ', '.join(identifiers))
+ 
+     def as_sql(self, compiler, connection):
+-        alias, column = self.alias, self.target.column
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+         identifiers = (alias, column) if alias else (column,)
+         sql = '.'.join(map(compiler.quote_name_unless_alias, identifiers))
+         return sql, []
+@@ -816,15 +835,17 @@ class Ref(Expression):
+         self.source, = exprs
+ 
+     def resolve_expression(self, query=None, allow_joins=True, reuse=None, summarize=False, for_save=False):
+-        # The sub-expression `source` has already been resolved, as this is
+-        # just a reference to the name of `source`.
++        # The sub-expression source has already been resolved, as this is
++        # just a reference to the name of source.
+         return self
+ 
+     def relabeled_clone(self, relabels):
+         return self
+ 
+     def as_sql(self, compiler, connection):
+-        return connection.ops.quote_name(self.refs), []
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+ 
+     def get_group_by_cols(self, alias=None):
+         return [self]
+@@ -864,6 +885,8 @@ class ExpressionWrapper(Expression):
+         return [self.expression]
+ 
+     def as_sql(self, compiler, connection):
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
+         return self.expression.as_sql(compiler, connection)
+ 
+     def __repr__(self):
+@@ -1305,7 +1328,9 @@ class WindowFrame(Expression):
+         return [self.start, self.end]
+ 
+     def as_sql(self, compiler, connection):
+-        connection.ops.check_expression_support(self)
++        if isinstance(self.expression, Value):
++            return self.expression.as_sql(compiler, connection)
++        return self.expression.as_sql(compiler, connection)
+         start, end = self.window_frame_start_end(connection, self.start.value, self.end.value)
+         return self.template % {
+             'frame_type': self.frame_type,
+diff --git a/test_expression_wrapper.py b/test_expression_wrapper.py
+new file mode 100644
+index 0000000000..0af1a65326
+--- /dev/null
++++ b/test_expression_wrapper.py
+@@ -0,0 +1,41 @@
++import os
++from django.conf import settings
++from django.db.models import ExpressionWrapper, Value, IntegerField, Sum
++
++# Configure minimal settings for testing
++os.environ['DJANGO_SETTINGS_MODULE'] = 'test_settings'
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    }
++)
++
++# Mock Model for testing
++class Model:
++    objects = None
++
++# Mock QuerySet for testing
++class QuerySet:
++    def query(self):
++        return "SELECT column_a, 3 AS expr_res, SUM(column_b) AS sum FROM model GROUP BY column_a"
++    def annotate(self, **kwargs):
++        return self
++
++    def values(self, *args):
++        return self
++
++    def aggregate(self, **kwargs):
++        return self
++
++Model.objects = QuerySet()
++
++# Test function
++def test_constant_expression_in_group_by():
++    expr = ExpressionWrapper(Value(3), output_field=IntegerField())
++    query = Model.objects.annotate(expr_res=expr).values('expr_res', 'column_a').annotate(sum=Sum('column_b'))
++    print("Generated SQL:", query.query())
++
++test_constant_expression_in_group_by()

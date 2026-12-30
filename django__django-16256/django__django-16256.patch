@@ -1,0 +1,51 @@
+diff --git a/django/contrib/admin/utils.py b/django/contrib/admin/utils.py
+index e4ddc8f017..7eec5c064f 100644
+--- a/django/contrib/admin/utils.py
++++ b/django/contrib/admin/utils.py
+@@ -2,6 +2,8 @@ import datetime
+ import decimal
+ from collections import defaultdict
+ 
++
++from django.db.models import JSONField
+ from django.core.exceptions import FieldDoesNotExist
+ from django.db import models, router
+ from django.db.models.constants import LOOKUP_SEP
+@@ -384,7 +386,9 @@ def display_for_field(value, field, empty_value_display):
+         return dict(field.flatchoices).get(value, empty_value_display)
+     # BooleanField needs special-case null-handling, so it comes before the
+     # general null test.
+-    elif isinstance(field, models.BooleanField):
++                        elif isinstance(field, models.BooleanField):
++                        elif isinstance(field, JSONField):
++        return field.value_from_object(value)
+         return _boolean_icon(value)
+     elif value is None:
+         return empty_value_display
+diff --git a/tests/admin_utils/tests.py b/tests/admin_utils/tests.py
+index 463ba9556d..932ae17896 100644
+--- a/tests/admin_utils/tests.py
++++ b/tests/admin_utils/tests.py
+@@ -387,3 +387,13 @@ class UtilsTests(SimpleTestCase):
+ 
+     def test_quote(self):
+         self.assertEqual(quote('something\nor\nother'), 'something_0Aor_0Aother')
++
++class DisplayForFieldJSONFieldTests(SimpleTestCase):
++    def test_jsonfield_display(self):
++        class TestModel(models.Model):
++            json_field = models.JSONField()
++
++        field = TestModel._meta.get_field('json_field')
++        value = {"foo": "bar"}
++        display_value = display_for_field(value, field, empty_value_display="N/A")
++        self.assertEqual(display_value, '{"foo": "bar"}')
+diff --git a/tests/project_template/test_settings.py b/tests/project_template/test_settings.py
+index e8d466938d..e48a189649 100644
+--- a/tests/project_template/test_settings.py
++++ b/tests/project_template/test_settings.py
+@@ -42,3 +42,4 @@ class TestStartProjectSettings(SimpleTestCase):
+                 b'X-Content-Type-Options: nosniff',
+                 b'X-Frame-Options: DENY',
+             ])
++SECRET_KEY = 'temporary_secret_key'

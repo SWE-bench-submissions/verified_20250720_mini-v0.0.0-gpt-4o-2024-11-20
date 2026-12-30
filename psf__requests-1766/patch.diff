@@ -1,0 +1,155 @@
+diff --git a/requests/auth.py b/requests/auth.py
+index a3de123d..3a61bb10 100644
+--- a/requests/auth.py
++++ b/requests/auth.py
+@@ -27,7 +27,8 @@ CONTENT_TYPE_MULTI_PART = 'multipart/form-data'
+ def _basic_auth_str(username, password):
+     """Returns a Basic Auth string."""
+ 
+-    return 'Basic ' + b64encode(('%s:%s' % (username, password)).encode('latin1')).strip().decode('latin1')
++    return 'Basic ' + b64encode(('%s:%s' % (username,
++                                            password)).encode('latin1')).strip().decode('latin1')
+ 
+ 
+ class AuthBase(object):
+@@ -39,24 +40,29 @@ class AuthBase(object):
+ 
+ class HTTPBasicAuth(AuthBase):
+     """Attaches HTTP Basic Authentication to the given Request object."""
++
+     def __init__(self, username, password):
+         self.username = username
+         self.password = password
+ 
+     def __call__(self, r):
+-        r.headers['Authorization'] = _basic_auth_str(self.username, self.password)
++        r.headers['Authorization'] = _basic_auth_str(
++            self.username, self.password)
+         return r
+ 
+ 
+ class HTTPProxyAuth(HTTPBasicAuth):
+     """Attaches HTTP Proxy Authentication to a given Request object."""
++
+     def __call__(self, r):
+-        r.headers['Proxy-Authorization'] = _basic_auth_str(self.username, self.password)
++        r.headers['Proxy-Authorization'] = _basic_auth_str(
++            self.username, self.password)
+         return r
+ 
+ 
+ class HTTPDigestAuth(AuthBase):
+     """Attaches HTTP Digest Authentication to the given Request object."""
++
+     def __init__(self, username, password):
+         self.username = username
+         self.password = password
+@@ -70,6 +76,7 @@ class HTTPDigestAuth(AuthBase):
+         realm = self.chal['realm']
+         nonce = self.chal['nonce']
+         qop = self.chal.get('qop')
++        print("DEBUG: qop =", qop)
+         algorithm = self.chal.get('algorithm')
+         opaque = self.chal.get('opaque')
+ 
+@@ -91,13 +98,12 @@ class HTTPDigestAuth(AuthBase):
+                 return hashlib.sha1(x).hexdigest()
+             hash_utf8 = sha_utf8
+ 
+-        KD = lambda s, d: hash_utf8("%s:%s" % (s, d))
++        def KD(s, d): return hash_utf8("%s:%s" % (s, d))
+ 
+         if hash_utf8 is None:
+-            return None
+ 
+         # XXX not implemented yet
+-        entdig = None
++            entdig = None
+         p_parsed = urlparse(url)
+         path = p_parsed.path
+         if p_parsed.query:
+@@ -105,7 +111,7 @@ class HTTPDigestAuth(AuthBase):
+ 
+         A1 = '%s:%s:%s' % (self.username, realm, self.password)
+         A2 = '%s:%s' % (method, path)
+-        
++
+         HA1 = hash_utf8(A1)
+         HA2 = hash_utf8(A2)
+ 
+@@ -120,19 +126,19 @@ class HTTPDigestAuth(AuthBase):
+         s += os.urandom(8)
+ 
+         cnonce = (hashlib.sha1(s).hexdigest()[:16])
+-        noncebit = "%s:%s:%s:%s:%s" % (nonce, ncvalue, cnonce, qop, HA2)
+-        if _algorithm == 'MD5-SESS':
+-            HA1 = hash_utf8('%s:%s:%s' % (HA1, nonce, cnonce))
+-
++        noncebit = "{}:{}:{}:{}:{}".format(nonce, ncvalue, cnonce, qop if qop else "", HA2)
++    if _algorithm == 'MD5-SESS':
++        HA1 = hash_utf8('%s:%s:%s' % (HA1, nonce, cnonce))
++    
+         if qop is None:
+-            respdig = KD(HA1, "%s:%s" % (nonce, HA2))
++            if qop == "auth-int":
++                respdig = KD(HA1, "%s:%s" % (nonce, HA2))
+         elif qop == 'auth' or 'auth' in qop.split(','):
+             respdig = KD(HA1, noncebit)
+         else:
+             # XXX handle auth-int.
+-            return None
+ 
+-        self.last_nonce = nonce
++            self.last_nonce = nonce
+ 
+         # XXX should the partial digests be encoded too?
+         base = 'username="%s", realm="%s", nonce="%s", uri="%s", ' \
+@@ -143,10 +149,10 @@ class HTTPDigestAuth(AuthBase):
+             base += ', algorithm="%s"' % algorithm
+         if entdig:
+             base += ', digest="%s"' % entdig
+-        if qop:
+-            base += ', qop=auth, nc=%s, cnonce="%s"' % (ncvalue, cnonce)
++        if qop and isinstance(qop, str):
++            base += ', qop="auth", nc=%s, cnonce="%s"' % (ncvalue, cnonce)
+ 
+-        return 'Digest %s' % (base)
++            return 'Digest %s' % (base)
+ 
+     def handle_401(self, r, **kwargs):
+         """Takes the given response and tries digest-auth, if needed."""
+@@ -185,7 +191,8 @@ class HTTPDigestAuth(AuthBase):
+     def __call__(self, r):
+         # If we have a saved nonce, skip the 401
+         if self.last_nonce:
+-            r.headers['Authorization'] = self.build_digest_header(r.method, r.url)
++            r.headers['Authorization'] = self.build_digest_header(
++                r.method, r.url)
+         try:
+             self.pos = r.body.tell()
+         except AttributeError:
+diff --git a/test_digest_auth.py b/test_digest_auth.py
+new file mode 100644
+index 00000000..4becf4ce
+--- /dev/null
++++ b/test_digest_auth.py
+@@ -0,0 +1,19 @@
++import requests
++from requests.auth import HTTPDigestAuth
++
++# Simulate a Digest Auth request
++url = "http://httpbin.org/digest-auth/auth/user/passwd"
++response = requests.get(url, auth=HTTPDigestAuth('user', 'passwd'))
++
++# Print the Authorization header to verify the qop value
++print(response.request.headers.get('Authorization'))
++
++# Test case: qop with multiple values
++url = "http://httpbin.org/digest-auth/auth-int/user/passwd"
++response = requests.get(url, auth=HTTPDigestAuth('user', 'passwd'))
++print(response.request.headers.get('Authorization'))
++
++# Test case: qop is absent
++url = "http://httpbin.org/digest-auth/auth/user/passwd?noqop=true"
++response = requests.get(url, auth=HTTPDigestAuth('user', 'passwd'))
++print(response.request.headers.get('Authorization'))

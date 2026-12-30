@@ -1,0 +1,87 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..fcceb483f2
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,10 @@
++from sympy import symbols, expand, factor, I
++
++x, y = symbols('x y')
++z = expand((x - 1) * (y - 1))
++
++# Original factorization
++print("Original factorization:", factor(z))
++
++# Factorization with extension
++print("Factorization with extension:", factor(z, extension=[I]))
+diff --git a/sympy/polys/polyoptions.py b/sympy/polys/polyoptions.py
+index 399588be0b..62dd2c9c77 100644
+--- a/sympy/polys/polyoptions.py
++++ b/sympy/polys/polyoptions.py
+@@ -558,36 +558,36 @@ def preprocess(cls, extension):
+     @classmethod
+     def postprocess(cls, options):
+         if 'extension' in options and options['extension'] is not True:
+-            options['domain'] = sympy.polys.domains.QQ.algebraic_field(
+-                *options['extension'])
+-
+-
+-class Modulus(Option, metaclass=OptionType):
+-    """``modulus`` option to polynomial manipulation functions. """
+-
+-    option = 'modulus'
+-
+-    requires = []  # type: List[str]
+-    excludes = ['greedy', 'split', 'domain', 'gaussian', 'extension']
+-
+-    @classmethod
+-    def preprocess(cls, modulus):
+-        modulus = sympify(modulus)
+-
+-        if modulus.is_Integer and modulus > 0:
+-            return int(modulus)
+-        else:
+-            raise OptionError(
+-                "'modulus' must a positive integer, got %s" % modulus)
+-
+-    @classmethod
+-    def postprocess(cls, options):
+-        if 'modulus' in options:
+-            modulus = options['modulus']
+-            symmetric = options.get('symmetric', True)
+-            options['domain'] = sympy.polys.domains.FF(modulus, symmetric)
+-
+-
++##            options['domain'] = sympy.polys.domains.QQ.algebraic_field(
++#                *options['extension'])
++
++    
++                class Modulus(Option, metaclass=OptionType):
++                            """``modulus`` option to polynomial manipulation functions. """
++                        
++                            option = 'modulus'
++                        
++                            requires = []  # type: List[str]
++                            excludes = ['greedy', 'split', 'domain', 'gaussian', 'extension']
++                        
++                            @classmethod
++                            def preprocess(cls, modulus):
++                                modulus = sympify(modulus)
++                        
++                                if modulus.is_Integer and modulus > 0:
++                                    return int(modulus)
++                                else:
++                                    raise OptionError(
++                                        "'modulus' must a positive integer, got %s" % modulus)
++                        
++                            @classmethod
++                            def postprocess(cls, options):
++                                if 'modulus' in options:
++                                    modulus = options['modulus']
++                                    symmetric = options.get('symmetric', True)
++                                    options['domain'] = sympy.polys.domains.FF(modulus, symmetric)
++                        
++                        
+ class Symmetric(BooleanOption, metaclass=OptionType):
+     """``symmetric`` option to polynomial manipulation functions. """
+ 

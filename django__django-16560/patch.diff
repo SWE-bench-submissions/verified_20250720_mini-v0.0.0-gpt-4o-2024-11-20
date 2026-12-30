@@ -1,0 +1,87 @@
+diff --git a/django/db/models/constraints.py b/django/db/models/constraints.py
+index 075ecee1be..c2b50f29f6 100644
+--- a/django/db/models/constraints.py
++++ b/django/db/models/constraints.py
+@@ -19,10 +19,12 @@ __all__ = ["BaseConstraint", "CheckConstraint", "Deferrable", "UniqueConstraint"
+ class BaseConstraint:
+     default_violation_error_message = _("Constraint “%(name)s” is violated.")
+     violation_error_message = None
++    code = None
+ 
+     # RemovedInDjango60Warning: When the deprecation ends, replace with:
+     # def __init__(self, *, name, violation_error_message=None):
+     def __init__(self, *args, name=None, violation_error_message=None):
++        code=None,
+         # RemovedInDjango60Warning.
+         if name is None and not args:
+             raise TypeError(
+@@ -34,6 +36,7 @@ class BaseConstraint:
+             self.violation_error_message = violation_error_message
+         else:
+             self.violation_error_message = self.default_violation_error_message
++        self.code = code
+         # RemovedInDjango60Warning.
+         if args:
+             warnings.warn(
+@@ -112,7 +115,7 @@ class CheckConstraint(BaseConstraint):
+         against = instance._get_field_value_map(meta=model._meta, exclude=exclude)
+         try:
+             if not Q(self.check).check(against, using=using):
+-                raise ValidationError(self.get_violation_error_message())
++                raise ValidationError(self.get_violation_error_message(), code=self.code)
+         except FieldError:
+             pass
+ 
+@@ -385,7 +388,7 @@ class UniqueConstraint(BaseConstraint):
+         if not self.condition:
+             if queryset.exists():
+                 if self.expressions:
+-                    raise ValidationError(self.get_violation_error_message())
++                    raise ValidationError(self.get_violation_error_message(), code=self.code)
+                 # When fields are defined, use the unique_error_message() for
+                 # backward compatibility.
+                 for model, constraints in instance.get_constraints():
+@@ -400,6 +403,6 @@ class UniqueConstraint(BaseConstraint):
+                 if (self.condition & Exists(queryset.filter(self.condition))).check(
+                     against, using=using
+                 ):
+-                    raise ValidationError(self.get_violation_error_message())
++                    raise ValidationError(self.get_violation_error_message(), code=self.code)
+             except FieldError:
+                 pass
+diff --git a/tests/constraints/tests.py b/tests/constraints/tests.py
+index b45dc6499a..07480aea13 100644
+--- a/tests/constraints/tests.py
++++ b/tests/constraints/tests.py
+@@ -963,3 +963,9 @@ class UniqueConstraintTests(TestCase):
+         msg = "A unique constraint must be named."
+         with self.assertRaisesMessage(ValueError, msg):
+             models.UniqueConstraint(fields=["field"])
++
++    def test_validation_error_code(self):
++        c = BaseConstraint(name="test_constraint", code="custom_code")
++        with self.assertRaises(ValidationError) as cm:
++            c.validate(None, None)
++        self.assertEqual(cm.exception.code, "custom_code")
+diff --git a/tests/settings.py b/tests/settings.py
+new file mode 100644
+index 0000000000..c6bc42cf94
+--- /dev/null
++++ b/tests/settings.py
+@@ -0,0 +1,16 @@
++INSTALLED_APPS = [
++    'tests.constraints',
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'tests',
++    'tests.constraints',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++SECRET_KEY = 'test'
++STATIC_URL = '/static/'
++'tests.constraints',

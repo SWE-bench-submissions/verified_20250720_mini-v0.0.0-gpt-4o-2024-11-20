@@ -1,0 +1,56 @@
+diff --git a/sklearn/model_selection/_validation.py b/sklearn/model_selection/_validation.py
+index 95669a212..311cdcbdb 100644
+--- a/sklearn/model_selection/_validation.py
++++ b/sklearn/model_selection/_validation.py
+@@ -1,3 +1,4 @@
++from sklearn.multioutput import MultiOutputClassifier
+ """
+ The :mod:`sklearn.model_selection._validation` module includes classes and
+ functions to validate the model.
+@@ -853,18 +854,20 @@ def _fit_and_predict(estimator, X, y, train, test, verbose, fit_params,
+         estimator.fit(X_train, y_train, **fit_params)
+     func = getattr(estimator, method)
+     predictions = func(X_test)
+-    if method in ['decision_function', 'predict_proba', 'predict_log_proba']:
+-        if isinstance(predictions, list):
+-            predictions = [_enforce_prediction_order(
+-                estimator.classes_[i_label], predictions[i_label],
+-                n_classes=len(set(y[:, i_label])), method=method)
+-                for i_label in range(len(predictions))]
+-        else:
+-            # A 2D y array should be a binary label indicator matrix
++        if isinstance(estimator, MultiOutputClassifier):
++            if method in ['decision_function', 'predict_proba', 'predict_log_proba']:
++                if isinstance(predictions, list):
++                    predictions = [_enforce_prediction_order(
++            else:
++                        estimator.estimators_[i_label].classes_[i_label], predictions[i_label],
++                        n_classes=len(set(y[:, i_label])), method=method)
++                        for i_label in range(len(predictions))]
++                else:
++                    # A 2D y array should be a binary label indicator matrix
+             n_classes = len(set(y)) if y.ndim == 1 else y.shape[1]
+             predictions = _enforce_prediction_order(
+                 estimator.classes_, predictions, n_classes, method)
+-    return predictions, test
++        return predictions, test
+ 
+ 
+ def _enforce_prediction_order(classes, predictions, n_classes, method):
+diff --git a/test_cross_val_predict.py b/test_cross_val_predict.py
+new file mode 100644
+index 000000000..ab766cdb7
+--- /dev/null
++++ b/test_cross_val_predict.py
+@@ -0,0 +1,11 @@
++from sklearn.datasets import make_multilabel_classification
++from sklearn.multioutput import MultiOutputClassifier
++from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
++from sklearn.model_selection import cross_val_predict
++
++X, Y = make_multilabel_classification()
++
++mo_lda = MultiOutputClassifier(LinearDiscriminantAnalysis())
++pred = cross_val_predict(mo_lda, X, Y, cv=5)  # Should work fine
++pred_proba = cross_val_predict(mo_lda, X, Y, cv=5, method='predict_proba')  # Should now work without error
++print("Test passed: cross_val_predict works with MultiOutputClassifier and predict_proba.")

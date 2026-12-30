@@ -1,0 +1,52 @@
+diff --git a/lib/matplotlib/mlab.py b/lib/matplotlib/mlab.py
+index 3552904c3d..26bcd49c1a 100644
+--- a/lib/matplotlib/mlab.py
++++ b/lib/matplotlib/mlab.py
+@@ -420,15 +420,14 @@ def _spectral_helper(x, y=None, NFFT=None, Fs=None, detrend_func=None,
+         # MATLAB divides by the sampling frequency so that density function
+         # has units of dB/Hz and can be integrated by the plotted frequency
+         # values. Perform the same scaling here.
+-        if scale_by_freq:
+-            result /= Fs
+-            # Scale the spectrum by the norm of the window to compensate for
+-            # windowing loss; see Bendat & Piersol Sec 11.5.2.
+-            result /= (np.abs(window)**2).sum()
++    
++    if scale_by_freq:
++        result /= Fs * (window**2).sum()
++        print("Window sum squared:", window.sum()**2)
++    print("Window squared sum:", (window**2).sum())
++        print("Result after scaling:", result)
+         else:
+-            # In this case, preserve power in the segment, not amplitude
+-            result /= np.abs(window).sum()**2
+-
++result /= window.sum()**2
+     t = np.arange(NFFT/2, len(x) - NFFT/2 + 1, NFFT - noverlap)/Fs
+ 
+     if sides == 'twosided':
+diff --git a/test_bug_fix.py b/test_bug_fix.py
+new file mode 100644
+index 0000000000..9b4cf4a13c
+--- /dev/null
++++ b/test_bug_fix.py
+@@ -0,0 +1,19 @@
++import numpy as np
++from matplotlib.mlab import _spectral_helper
++from scipy import signal
++
++# Define the input signal and parameters
++x = np.random.rand(1024)
++Fs = 1.0
++NFFT = 512
++noverlap = 256
++window = signal.windows.flattop(NFFT)
++
++# Call the _spectral_helper function
++result, freqs, t = _spectral_helper(x, x, NFFT=NFFT, Fs=Fs, noverlap=noverlap, window=window, scale_by_freq=True)
++
++# Calculate the difference
++difference = window.sum()**2 - (window**2).sum()
++
++# Print the difference
++print("Difference:", difference)

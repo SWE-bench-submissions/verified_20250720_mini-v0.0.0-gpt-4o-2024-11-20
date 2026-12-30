@@ -1,0 +1,19 @@
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+index 1dee8a23d9..f3f8bf5638 100644
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -1597,6 +1597,14 @@ class DraggableOffsetBox(DraggableBase):
+         loc_in_canvas = self.offsetbox_x + dx, self.offsetbox_y + dy
+         self.offsetbox.set_offset(loc_in_canvas)
+ 
++    def __getstate__(self):
++        state = self.__dict__.copy()
++        state["offsetbox"] = None  # Exclude non-picklable attribute
++        return state
++
++    def __setstate__(self, state):
++        self.__dict__.update(state)
++        self.offsetbox = None  # Restore as None; must be reinitialized later
+     def get_loc_in_canvas(self):
+         offsetbox = self.offsetbox
+         renderer = offsetbox.figure._get_renderer()

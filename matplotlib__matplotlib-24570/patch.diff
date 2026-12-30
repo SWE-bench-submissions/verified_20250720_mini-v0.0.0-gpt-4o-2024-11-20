@@ -1,0 +1,163 @@
+diff --git a/debug_output.log b/debug_output.log
+new file mode 100644
+index 0000000000..1ec0944742
+--- /dev/null
++++ b/debug_output.log
+@@ -0,0 +1,14 @@
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
++DEBUG: Calling _get_aligned_offsets for width with align=center
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
++DEBUG: Calling _get_aligned_offsets for width with align=center
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
++DEBUG: Calling _get_aligned_offsets for width with align=center
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
++DEBUG: Calling _get_aligned_offsets for width with align=center
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
++DEBUG: Calling _get_aligned_offsets for width with align=center
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
++DEBUG: Calling _get_aligned_offsets for width with align=center
++DEBUG: Calling _get_aligned_offsets for height with align=bottom
+diff --git a/expected_outcome.png b/expected_outcome.png
+new file mode 100644
+index 0000000000..b5f07a1d4c
+Binary files /dev/null and b/expected_outcome.png differ
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+index 3a506543ac..8dd2af9936 100644
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -127,54 +127,57 @@ def _get_packed_offsets(widths, total, sep, mode="fixed"):
+         return total, offsets
+ 
+ 
+-def _get_aligned_offsets(hd_list, height, align="baseline"):
++    def _get_aligned_offsets(hd_list, height, align="baseline"):
+     """
+     Align boxes each specified by their ``(height, descent)`` pair.
+-
++    
+     For simplicity of the description, the terminology used here assumes a
+     horizontal layout (i.e., vertical alignment), but the function works
+     equally for a vertical layout.
+-
++    
+     Parameters
+     ----------
+     hd_list
+-        List of (height, xdescent) of boxes to be aligned.
++    List of (height, xdescent) of boxes to be aligned.
+     height : float or None
+-        Intended total height. If None, the maximum of the heights in *hd_list*
+-        is used.
++    Intended total height. If None, the maximum of the heights in *hd_list*
++    is used.
+     align : {'baseline', 'left', 'top', 'right', 'bottom', 'center'}
+-        The alignment anchor of the boxes.
+-
++    The alignment anchor of the boxes.
++    
+     Returns
+     -------
+     height
+-        The total height of the packing (if a value was originally passed in,
+-        it is returned without checking that it is actually large enough).
++    The total height of the packing (if a value was originally passed in,
++    it is returned without checking that it is actually large enough).
+     descent
+-        The descent of the packing.
++    The descent of the packing.
+     offsets
+-        The bottom offsets of the boxes.
++    The bottom offsets of the boxes.
+     """
+-
++    
+     if height is None:
+-        height = max(h for h, d in hd_list)
+-    _api.check_in_list(
+-        ["baseline", "left", "top", "right", "bottom", "center"], align=align)
+-
++    offsets = []
++    descent = 0.
++    descent = 0.
++    height = max(h for h, d in hd_list)
++    
+     if align == "baseline":
+-        height_descent = max(h - d for h, d in hd_list)
+-        descent = max(d for h, d in hd_list)
+-        height = height_descent + descent
+-        offsets = [0. for h, d in hd_list]
++    height_descent = max(h - d for h, d in hd_list)
++    descent = max(d for h, d in hd_list)
++    height = height_descent + descent
++    offsets = [0. for h, d in hd_list]
+     elif align in ["left", "top"]:
+-        descent = 0.
+-        offsets = [d for h, d in hd_list]
+-    elif align in ["right", "bottom"]:
+-        descent = 0.
+-        offsets = [height - h + d for h, d in hd_list]
++    descent = 0.
++    descent = 0.
++    descent = 0.
++    offsets = [d for h, d in hd_list]
++    elif align in ["right", "top"]:
++    descent = 0.
++    offsets = [height - h + d for h, d in hd_list]
+     elif align == "center":
+-        descent = 0.
+-        offsets = [(height - h) * .5 + d for h, d in hd_list]
++    descent = 0.
++    offsets = [(height - h) * .5 + d for h, d in hd_list]
+ 
+     return height, descent, offsets
+ 
+@@ -437,6 +440,7 @@ class VPacker(PackerBase):
+         whd_list = [(w, h, xd, (h - yd)) for w, h, xd, yd in whd_list]
+ 
+         wd_list = [(w, xd) for w, h, xd, yd in whd_list]
++        print(f"DEBUG: Calling _get_aligned_offsets for width with align={self.align}")
+         width, xdescent, xoffsets = _get_aligned_offsets(wd_list,
+                                                          self.width,
+                                                          self.align)
+@@ -474,6 +478,7 @@ class HPacker(PackerBase):
+         if not whd_list:
+             return 2 * pad, 2 * pad, pad, pad, []
+ 
++        print(f"DEBUG: Calling _get_aligned_offsets for height with align={self.align}")
+         hd_list = [(h, yd) for w, h, xd, yd in whd_list]
+         height, ydescent, yoffsets = _get_aligned_offsets(hd_list,
+                                                           self.height,
+diff --git a/output.png b/output.png
+new file mode 100644
+index 0000000000..87682f45a1
+Binary files /dev/null and b/output.png differ
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..8f5edfc91d
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,23 @@
++import matplotlib.pyplot as plt
++from matplotlib.offsetbox import DrawingArea, HPacker, VPacker, AnchoredOffsetbox, TextArea
++from matplotlib.patches import Rectangle
++
++da1 = DrawingArea(10, 20)
++rect1 = Rectangle((0, 0), 10, 20)
++da1.add_artist(rect1)
++
++da2 = DrawingArea(10, 30)
++rect2 = Rectangle((0, 0), 10, 30)
++da2.add_artist(rect2)
++
++align = "bottom"
++
++pack = HPacker(children=[da1, da2], pad=10, sep=10, align=align)
++title = TextArea(f"align='{align}'")
++pack = VPacker(children=[title, pack], sep=10, pad=10, align="center")
++
++box = AnchoredOffsetbox(child=pack, loc="center")
++
++_, ax = plt.subplots()
++ax.add_artist(box)
++plt.savefig("output.png")

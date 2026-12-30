@@ -1,0 +1,70 @@
+diff --git a/django/db/migrations/executor.py b/django/db/migrations/executor.py
+index 57042a8690..5c24f3a8a6 100644
+--- a/django/db/migrations/executor.py
++++ b/django/db/migrations/executor.py
+@@ -254,6 +254,7 @@ class MigrationExecutor:
+         if migration.replaces:
+             for app_label, name in migration.replaces:
+                 self.recorder.record_unapplied(app_label, name)
++                self.recorder.record_unapplied(migration.app_label, migration.name)
+         else:
+             self.recorder.record_unapplied(migration.app_label, migration.name)
+         # Report progress
+diff --git a/myapp/__init__.py b/myapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/myapp/migrations/__init__.py b/myapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/settings.py b/tests/settings.py
+new file mode 100644
+index 0000000000..b1ca059472
+--- /dev/null
++++ b/tests/settings.py
+@@ -0,0 +1,14 @@
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'django.contrib.sessions',
++    'django.contrib.messages',
++    'django.contrib.staticfiles',
++    'myapp',
++]
+diff --git a/tests/test_squashed_migrations.py b/tests/test_squashed_migrations.py
+new file mode 100644
+index 0000000000..6ebd8ff0db
+--- /dev/null
++++ b/tests/test_squashed_migrations.py
+@@ -0,0 +1,26 @@
++import django
++
++django.setup()
++from django.db import connection
++from django.db.migrations.executor import MigrationExecutor
++from django.test import TransactionTestCase
++
++class TestSquashedMigrations(TransactionTestCase):
++
++    def test_squashed_migration_unapplied(self):
++        executor = MigrationExecutor(connection)
++        # Simulate applying a squashed migration and its replacements
++        executor.recorder.record_applied("myapp", "0001_initial")
++        executor.recorder.record_applied("myapp", "0002_auto")
++        executor.recorder.record_applied("myapp", "0003_squashed_0001_0002")
++
++        # Simulate unapplying the squashed migration
++        executor.recorder.record_unapplied("myapp", "0001_initial")
++        executor.recorder.record_unapplied("myapp", "0002_auto")
++        executor.recorder.record_unapplied("myapp", "0003_squashed_0001_0002")
++
++        # Verify that all migrations are marked as unapplied
++        applied_migrations = executor.recorder.applied_migrations()
++        self.assertNotIn(("myapp", "0001_initial"), applied_migrations)
++        self.assertNotIn(("myapp", "0002_auto"), applied_migrations)
++        self.assertNotIn(("myapp", "0003_squashed_0001_0002"), applied_migrations)

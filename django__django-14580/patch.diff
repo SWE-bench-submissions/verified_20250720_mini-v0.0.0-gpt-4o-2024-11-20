@@ -1,0 +1,119 @@
+diff --git a/app/__init__.py b/app/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/app/models.py b/app/models.py
+new file mode 100644
+index 0000000000..1d71439dd2
+--- /dev/null
++++ b/app/models.py
+@@ -0,0 +1,15 @@
++
++from django.db import models
++
++class MyField(models.TextField):
++    pass
++
++class MyBaseModel(models.Model):
++    class Meta:
++        abstract = True
++
++class MyMixin:
++    pass
++
++class MyModel(MyMixin, MyBaseModel):
++    name = MyField(primary_key=True)
+diff --git a/django/db/migrations/writer.py b/django/db/migrations/writer.py
+index 4918261fb0..2b00a46bff 100644
+--- a/django/db/migrations/writer.py
++++ b/django/db/migrations/writer.py
+@@ -94,6 +94,48 @@ class OperationWriter:
+         i = len(args)
+         # Only iterate over remaining arguments
+         for arg_name in operation_args[i:]:
++        if arg_name == "bases" and any("models.Model" in str(base) for base in kwargs[arg_name]):
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++                imports.add("from django.db import models")
++            imports.add("from django.db import models")
++            imports.add("from django.db import models")
++                imports.add("from django.db import models")
++                imports.add("from django.db import models")
++                imports.add("from django.db import models")
++                    imports.add("from django.db import models")
++                imports.add("from django.db import models")
++                    imports.add("from django.db import models")
++                imports.add("from django.db import models")
++                    imports.add("from django.db import models")
+             if arg_name in kwargs:  # Don't sort to maintain signature order
+                 arg_value = kwargs[arg_name]
+                 _write(arg_name, arg_value)
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..696198fd2b
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,36 @@
++import os
++from django.core.management import call_command
++from django.conf import settings
++from django.apps import apps
++
++# Configure a minimal Django settings
++settings.configure(
++    INSTALLED_APPS=["app"],
++    DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
++)
++apps.populate(settings.INSTALLED_APPS)
++
++# Create a minimal app structure
++os.makedirs("app/migrations", exist_ok=True)
++with open("app/__init__.py", "w") as f:
++    f.write("")
++with open("app/models.py", "w") as f:
++    f.write("""
++from django.db import models
++
++class MyField(models.TextField):
++    pass
++
++class MyBaseModel(models.Model):
++    class Meta:
++        abstract = True
++
++class MyMixin:
++    pass
++
++class MyModel(MyMixin, MyBaseModel):
++    name = MyField(primary_key=True)
++""")
++
++# Run makemigrations
++call_command("makemigrations", "app")

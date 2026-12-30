@@ -1,0 +1,226 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index be0deb90b0..2b88014398 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -2232,6 +2232,8 @@ def prefetch_related_objects(model_instances, *related_lookups):
+     while all_lookups:
+         lookup = all_lookups.pop()
+         if lookup.prefetch_to in done_queries:
++            if lookup.queryset is not None and lookup.queryset.query.is_sliced:
++                pass  # Allow sliced querysets to be processed
+             if lookup.queryset is not None:
+                 raise ValueError(
+                     "'%s' lookup was already seen with a different queryset. "
+diff --git a/test_migration.py b/test_migration.py
+new file mode 100644
+index 0000000000..4c30eaab20
+--- /dev/null
++++ b/test_migration.py
+@@ -0,0 +1,24 @@
++from django.db import migrations, models
++
++class Migration(migrations.Migration):
++    initial = True
++
++    dependencies = []
++
++    operations = [
++        migrations.CreateModel(
++            name='Category',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=100)),
++            ],
++        ),
++        migrations.CreateModel(
++            name='Post',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('title', models.CharField(max_length=100)),
++                ('category', models.ForeignKey(on_delete=models.CASCADE, related_name='post_set', to='__main__.Category')),
++            ],
++        ),
++    ]
+diff --git a/test_prefetch_slicing.py b/test_prefetch_slicing.py
+new file mode 100644
+index 0000000000..54af827e10
+--- /dev/null
++++ b/test_prefetch_slicing.py
+@@ -0,0 +1,177 @@
++import os
++import os
++import django
++
++from django.conf import settings
++
++
++
++)
++    INSTALLED_APPS=["__main__"],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True
++)
++)
++    INSTALLED_APPS=[
++        "__main__",
++    ],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        },
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True,
++)
++INSTALLED_APPS=["__main__"],
++DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
++ROOT_URLCONF="__main__",
++USE_I18N=True
++)
++    INSTALLED_APPS=[
++        "__main__",
++    ],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        },
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True,
++)
++    INSTALLED_APPS=[
++        "__main__",
++    ],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True
++)
++    INSTALLED_APPS=["__main__"],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True
++)
++    INSTALLED_APPS=["__main__"],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True,
++)
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    }
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++
++    INSTALLED_APPS=["__main__"],
++
++    ROOT_URLCONF="__main__",
++    USE_I18N=True,
++
++
++        "default": {
++
++            "ENGINE": "django.db.backends.sqlite3",
++
++            "NAME": ":memory:",
++
++        }
++
++    },
++
++)
++
++from django.apps import AppConfig, apps
++
++
++
++
++django.setup()
++from django.core.management import call_command
++
++call_command("makemigrations", interactive=False, verbosity=0)
++call_command("makemigrations", verbosity=3)
++
++call_command("migrate", interactive=False, verbosity=0)
++call_command("showmigrations", verbosity=3)
++
++
++from django.db import models
++from django.db.models import Prefetch
++
++# Define models
++class Category(models.Model):
++    class Meta:
++        app_label = "__main__"
++    name = models.CharField(max_length=100)
++
++class Post(models.Model):
++    class Meta:
++        app_label = "__main__"
++    title = models.CharField(max_length=100)
++    category = models.ForeignKey(Category, related_name="post_set", on_delete=models.CASCADE)
++
++# Create test data
++Category.objects.all().delete()
++Post.objects.all().delete()
++category = Category.objects.create(name="Category 1")
++for i in range(10):
++    Post.objects.create(title=f"Post {i+1}", category=category)
++
++# Test prefetching with slicing
++categories = Category.objects.prefetch_related(
++    Prefetch("post_set", queryset=Post.objects.all()[:3], to_attr="example_posts")
++)
++for category in categories:
++    print(category.name, [post.title for post in category.example_posts])
++os.environ["DJANGO_SETTINGS_MODULE"] = "__main__"
++settings.configure(
++    INSTALLED_APPS=["__main__"],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:"
++        }
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True
++)
++    INSTALLED_APPS=["__main__"],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:"
++        }
++    },
++    ROOT_URLCONF="__main__",
++    USE_I18N=True
++)

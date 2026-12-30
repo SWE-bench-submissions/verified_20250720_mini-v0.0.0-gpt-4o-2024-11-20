@@ -1,0 +1,114 @@
+diff --git a/setup.py b/setup.py
+index a427d5493..978e3d8e0 100644
+--- a/setup.py
++++ b/setup.py
+@@ -15,22 +15,22 @@ if sys.version_info < (3, 5):
+     sys.exit(1)
+ 
+ install_requires = [
+-    'sphinxcontrib-applehelp',
+-    'sphinxcontrib-devhelp',
++    'sphinxcontrib-applehelp<=1.0.7',
++    'sphinxcontrib-devhelp<=1.0.5',
+     'sphinxcontrib-jsmath',
+-    'sphinxcontrib-htmlhelp',
+-    'sphinxcontrib-serializinghtml',
+-    'sphinxcontrib-qthelp',
+-    'Jinja2>=2.3',
++    'sphinxcontrib-htmlhelp<=2.0.4',
++    'sphinxcontrib-serializinghtml<=1.1.9',
++    'sphinxcontrib-qthelp<=1.0.6',
++    'Jinja2<3.0',
+     'Pygments>=2.0',
+     'docutils>=0.12',
+     'snowballstemmer>=1.1',
+     'babel>=1.3',
+-    'alabaster>=0.7,<0.8',
++    'alabaster>=0.7,<0.7.12',
+     'imagesize',
+     'requests>=2.5.0',
+     'setuptools',
+-    'packaging',
++    'packaging', 'markupsafe<=2.0.1',
+ ]
+ 
+ extras_require = {
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index fe52d881d..024be25e2 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -1579,6 +1579,10 @@ class ASTOperatorBuildIn(ASTOperator):
+ 
+ 
+ class ASTOperatorLiteral(ASTOperator):
++    def describe_signature(self, signode: TextElement, mode: str, env: "BuildEnvironment", prefix: str, templateArgs: str, symbol: "Symbol"):
++        verify_description_mode(mode)
++        signode += addnodes.desc_name("operator\"\"" + str(self.identifier), "operator\"\"" + str(self.identifier))
++
+     def __init__(self, identifier: ASTIdentifier) -> None:
+         self.identifier = identifier
+ 
+@@ -4683,6 +4687,13 @@ class DefinitionParser(BaseParser):
+                           " resulting in multiple decoded characters.")
+ 
+         # TODO: user-defined lit
++        if self.skip_string("\"\""):
++            self.skip_ws()
++            if not self.match(identifier_re):
++                self.fail("Expected user-defined literal suffix.")
++            identifier = ASTIdentifier(self.matched_text)
++            return ASTOperatorLiteral(identifier)
++
+         return None
+ 
+     def _parse_fold_or_paren_expression(self) -> ASTExpression:
+@@ -5756,6 +5767,13 @@ class DefinitionParser(BaseParser):
+             next = self._parse_declarator(named, paramMode, False)
+             return ASTDeclaratorParamPack(next=next)
+         if typed and self.current_char == '(':  # note: peeking, not skipping
++            if self.skip_string(""""):
++                self.skip_ws()
++                if not self.match(identifier_re):
++                    self.fail("Expected user-defined literal suffix.")
++                identifier = ASTIdentifier(self.matched_text)
++                return ASTOperatorLiteral(identifier)
++
+             if paramMode == "operatorCast":
+                 # TODO: we should be able to parse cast operators which return
+                 # function pointers. For now, just hax it and ignore.
+@@ -5882,7 +5900,7 @@ class DefinitionParser(BaseParser):
+ 
+     def _parse_type(self, named: Union[bool, str], outer: str = None) -> ASTType:
+         """
+-        named=False|'maybe'|True: 'maybe' is e.g., for function objects which
++        """named can be False, maybe, or True.
+         doesn't need to name the arguments
+ 
+         outer == operatorCast: annoying case, we should not take the params
+diff --git a/tests/test_domain_cpp.py b/tests/test_domain_cpp.py
+index 9db741ae5..400f5ea8b 100644
+--- a/tests/test_domain_cpp.py
++++ b/tests/test_domain_cpp.py
+@@ -1133,3 +1133,9 @@ not found in `{test}`
+     assert any_role.classes == cpp_any_role.classes, expect
+     assert any_role.classes == expr_role.content_classes['a'], expect
+     assert any_role.classes == texpr_role.content_classes['a'], expect
++
++def test_user_defined_literal():
++    input = 'operator""_suffix'
++    expected_output = 'operator""_suffix'
++    ast = parse('function', input)
++    assert str(ast) == expected_output
+diff --git a/tox.ini b/tox.ini
+index d9f040544..bf39854b6 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -28,7 +28,7 @@ extras =
+ setenv =
+     PYTHONWARNINGS = all,ignore::ImportWarning:importlib._bootstrap_external,ignore::DeprecationWarning:site,ignore::DeprecationWarning:distutils
+ commands=
+-    pytest --durations 25 {posargs}
++    pytest -rA --durations 25 {posargs}
+ 
+ [testenv:flake8]
+ basepython = python3

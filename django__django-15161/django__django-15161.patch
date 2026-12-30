@@ -1,0 +1,47 @@
+diff --git a/sympy/sets/conditionset.py b/sympy/sets/conditionset.py
+index 118eda6f77..3be29f9fc8 100644
+--- a/sympy/sets/conditionset.py
++++ b/sympy/sets/conditionset.py
+@@ -16,6 +16,7 @@
+ 
+ from .contains import Contains
+ from .sets import Set, EmptySet, Union, FiniteSet
++from sympy.sets.fancysets import ImageSet
+ 
+ 
+ class ConditionSet(Set):
+@@ -206,6 +207,10 @@ def as_relational(self, other):
+             other), self.base_set.contains(other))
+ 
+     def _eval_subs(self, old, new):
++        # Handle substitutions involving ImageSet and bound variables
++        sym, cond, base = self.args
++        if isinstance(base, ImageSet):
++            base = base.xreplace({old: new})
+         if not isinstance(self.sym, Expr):
+             # Don't do anything with the equation set syntax;
+             # that should go away, eventually.
+diff --git a/test_conditionset_imageset.py b/test_conditionset_imageset.py
+new file mode 100644
+index 0000000000..031d32c51c
+--- /dev/null
++++ b/test_conditionset_imageset.py
+@@ -0,0 +1,18 @@
++from sympy import Symbol, S, Rational, Lambda, pi, asin, ConditionSet, imageset
++
++# Define symbols
++x = Symbol('x')
++y = Symbol('y')
++n = Symbol('n')
++
++# Define an ImageSet
++image_set = imageset(Lambda(n, 2 * n * pi + asin(y)), S.Integers)
++
++# Define a ConditionSet with the ImageSet as the base set
++condition_set = ConditionSet(x, S.true, image_set)
++
++# Perform substitution
++result = condition_set.subs(y, Rational(1, 3))
++
++# Print the result
++print("Result after substitution:", result)

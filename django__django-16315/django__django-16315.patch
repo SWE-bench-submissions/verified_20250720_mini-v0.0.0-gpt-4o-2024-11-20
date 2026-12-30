@@ -1,0 +1,63 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index be8580f2c4..ab27123eb8 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -109,7 +109,7 @@ class ModelIterable(BaseIterable):
+                 related_objs,
+                 operator.attrgetter(
+                     *[
+-                        field.attname
++                        field.column
+                         if from_field == "self"
+                         else queryset.model._meta.get_field(from_field).attname
+                         for from_field in field.from_fields
+@@ -812,7 +812,7 @@ class QuerySet(AltersData):
+                 for obj_with_pk, results in zip(objs_with_pk, returned_columns):
+                     for result, field in zip(results, opts.db_returning_fields):
+                         if field != opts.pk:
+-                            setattr(obj_with_pk, field.attname, result)
++                            setattr(obj_with_pk, field.column, result)
+                 for obj_with_pk in objs_with_pk:
+                     obj_with_pk._state.adding = False
+                     obj_with_pk._state.db = self.db
+@@ -834,7 +834,7 @@ class QuerySet(AltersData):
+                     assert len(returned_columns) == len(objs_without_pk)
+                 for obj_without_pk, results in zip(objs_without_pk, returned_columns):
+                     for result, field in zip(results, opts.db_returning_fields):
+-                        setattr(obj_without_pk, field.attname, result)
++                        setattr(obj_without_pk, field.column, result)
+                     obj_without_pk._state.adding = False
+                     obj_without_pk._state.db = self.db
+ 
+@@ -983,8 +983,8 @@ class QuerySet(AltersData):
+                         field.primary_key or field.__class__.pre_save is Field.pre_save
+                     ):
+                         update_fields.add(field.name)
+-                        if field.name != field.attname:
+-                            update_fields.add(field.attname)
++                        if field.name != field.column:
++                            update_fields.add(field.column)
+                 obj.save(using=self.db, update_fields=update_fields)
+             else:
+                 obj.save(using=self.db)
+@@ -1637,7 +1637,7 @@ class QuerySet(AltersData):
+         if names is None:
+             names = set(
+                 chain.from_iterable(
+-                    (field.name, field.attname)
++                    (field.name, field.column)
+                     if hasattr(field, "attname")
+                     else (field.name,)
+                     for field in self.model._meta.get_fields()
+@@ -2588,7 +2588,7 @@ class RelatedPopulator:
+         #      in the order __init__ expects it.
+         #  - pk_idx: the index of the primary key field in the reordered
+         #    model data. Used to check if a related object exists at all.
+-        #  - init_list: the field attnames fetched from the database. For
++        #  - init_list: the field.columns fetched from the database. For
+         #    deferred models this isn't the same as all attnames of the
+         #    model's fields.
+         #  - related_populators: a list of RelatedPopulator instances if
+diff --git a/test_app/__init__.py b/test_app/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2

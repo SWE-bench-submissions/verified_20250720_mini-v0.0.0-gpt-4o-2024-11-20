@@ -1,0 +1,65 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 13a6809dd8..8ee44e1882 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -411,6 +411,10 @@ class Query(BaseExpression):
+                 self, allow_joins=True, reuse=None, summarize=True
+             )
+             if not aggregate.contains_aggregate:
++                if aggregate.contains_over_clause:
++                    raise FieldError("Aggregates over window functions are not supported.")
++            if aggregate.contains_over_clause:
++                raise FieldError("Aggregates over window functions are not supported.")
+                 raise TypeError("%s is not an aggregate expression" % alias)
+             # Temporarily add aggregate to annotations to allow remaining
+             # members of `aggregates` to resolve against each others.
+diff --git a/test_aggregate_window.py b/test_aggregate_window.py
+new file mode 100644
+index 0000000000..3d6f337806
+--- /dev/null
++++ b/test_aggregate_window.py
+@@ -0,0 +1,44 @@
++from django.conf import settings
++settings.configure(INSTALLED_APPS=["django.contrib.contenttypes"], DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}})
++import django
++django.setup()
++import os
++from django.conf import settings
++from django.db import models
++from django.db.models import Sum, Window, F
++from django.db.models.functions import Coalesce
++from django.core.exceptions import FieldError
++
++# Configure minimal Django settings
++if not settings.configured:
++    import django
++    django.setup()
++    settings.configure(
++        INSTALLED_APPS=["django.contrib.contenttypes"],
++        DATABASES={
++            "default": {
++                "ENGINE": "django.db.backends.sqlite3",
++                "NAME": ":memory:",
++            }
++        },
++    )
++
++# Define a simple model for testing
++class TestModel(models.Model):
++    class Meta:
++        app_label = "test_app"
++    date = models.DateField()
++    DJR = models.FloatField()
++
++# Create a queryset with an aggregate over a window function
++try:
++    queryset = TestModel.objects.annotate(
++        cumul_DJR=Coalesce(Window(Sum("DJR"), order_by=F("date").asc()), 0.0)
++    )
++    result = queryset.aggregate(
++        DJR_total=Sum("DJR"),
++        cumul_DJR_total=Sum("cumul_DJR")
++    )
++    print("Test failed: No error raised.")
++except FieldError as e:
++    print(f"Test passed: {e}")

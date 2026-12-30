@@ -1,0 +1,38 @@
+diff --git a/lib/matplotlib/axes/_base.py b/lib/matplotlib/axes/_base.py
+index 802fd3c997..900f0163c7 100644
+--- a/lib/matplotlib/axes/_base.py
++++ b/lib/matplotlib/axes/_base.py
+@@ -1201,6 +1201,9 @@ class _AxesBase(martist.Artist):
+         self.ignore_existing_data_limits = True
+         self.callbacks = cbook.CallbackRegistry()
+ 
++        if self._sharex is not None:
++            self.xaxis.set_tick_params(which="both", labelbottom=False)
++            self.xaxis.set_visible(False)
+         if self._sharex is not None:
+             self.sharex(self._sharex)
+         else:
+diff --git a/test_shared_axes_clear.py b/test_shared_axes_clear.py
+new file mode 100644
+index 0000000000..e889eef3a1
+--- /dev/null
++++ b/test_shared_axes_clear.py
+@@ -0,0 +1,14 @@
++import numpy as np
++import matplotlib.pyplot as plt
++
++# Reproduction of the issue described in the PR
++fig, axes = plt.subplots(2, 2, sharex=True, sharey=True)
++
++x = np.arange(0.0, 2 * np.pi, 0.01)
++y = np.sin(x)
++
++for ax in axes.flatten():
++    ax.clear()
++    ax.plot(x, y)
++
++plt.savefig("test_shared_axes_clear_output.png")
+diff --git a/test_shared_axes_clear_output.png b/test_shared_axes_clear_output.png
+new file mode 100644
+index 0000000000..1ca686f9f7
+Binary files /dev/null and b/test_shared_axes_clear_output.png differ

@@ -1,0 +1,195 @@
+diff --git a/django/forms/boundfield.py b/django/forms/boundfield.py
+index 88adadb37d..8d7e4bc2bd 100644
+--- a/django/forms/boundfield.py
++++ b/django/forms/boundfield.py
+@@ -272,3 +272,6 @@ class BoundWidget:
+     @property
+     def choice_label(self):
+         return self.data['label']
++    def _did_change(self):
++        """Determine if the field's data has changed."""
++        return self.field.has_changed(self.initial, self.data)
+diff --git a/django/forms/forms.py b/django/forms/forms.py
+index d14037bfe9..c380d88e2e 100644
+--- a/django/forms/forms.py
++++ b/django/forms/forms.py
+@@ -50,6 +50,20 @@ class DeclarativeFieldsMetaclass(MediaDefiningClass):
+ 
+ @html_safe
+ class BaseForm:
++    def _clean_form(self):
++        """Perform form-wide cleaning."""
++        try:
++            cleaned_data = self.clean()
++            if cleaned_data is not None:
++                        except ValidationError as e:
++            self.add_error(None, e)
++    def get_initial_for_field(self, field, field_name):
++        """Return the initial value for a field."""
++        return self.initial.get(field_name, field.initial)
++    def _bound_items(self):
++        """Yield (name, BoundField) pairs for all fields."""
++        for name in self.fields:
++            yield name, self[name]
+     """
+     The main implementation of all the Form logic. Note that this class is
+     different than Form. See the comments by the Form class for more info. Any
+@@ -370,6 +384,7 @@ class BaseForm:
+         )
+ 
+     def full_clean(self):
++        self.cleaned_data = {}
+         """
+         Clean all of self.data and populate self._errors and self.cleaned_data.
+         """
+@@ -379,6 +394,7 @@ class BaseForm:
+         self.cleaned_data = {}
+         # If the form is permitted to be empty, and none of the form data has
+         # changed from the initial data, short circuit any validation.
++        self.cleaned_data = {}
+         if self.empty_permitted and not self.has_changed():
+             return
+ 
+@@ -387,32 +403,15 @@ class BaseForm:
+         self._post_clean()
+ 
+     def _clean_fields(self):
+-        for name, field in self.fields.items():
+-            if field.disabled:
+-                value = self.get_initial_for_field(field, name)
+-            else:
+-                value = self._field_data_value(field, self.add_prefix(name))
++        for name, bf in self._bound_items():
+             try:
+-                if isinstance(field, FileField):
+-                    initial = self.get_initial_for_field(field, name)
+-                    value = field.clean(value, initial)
+-                else:
+-                    value = field.clean(value)
+-                self.cleaned_data[name] = value
+-                if hasattr(self, 'clean_%s' % name):
+-                    value = getattr(self, 'clean_%s' % name)()
+-                    self.cleaned_data[name] = value
++                value = bf.field.clean(bf.data)
++                self.cleaned_data[bf.name] = value
++                if hasattr(self, f"clean_{bf.name}"):
++                    value = getattr(self, f"clean_{bf.name}")()
++                    self.cleaned_data[bf.name] = value
+             except ValidationError as e:
+-                self.add_error(name, e)
+-
+-    def _clean_form(self):
+-        try:
+-            cleaned_data = self.clean()
+-        except ValidationError as e:
+-            self.add_error(None, e)
+-        else:
+-            if cleaned_data is not None:
+-                self.cleaned_data = cleaned_data
++                self.add_error(bf.name, e)
+ 
+     def _post_clean(self):
+         """
+@@ -434,31 +433,10 @@ class BaseForm:
+         """Return True if data differs from initial."""
+         return bool(self.changed_data)
+ 
++    @cached_property
+     @cached_property
+     def changed_data(self):
+-        data = []
+-        for name, field in self.fields.items():
+-            data_value = self._field_data_value(field, self.add_prefix(name))
+-            if not field.show_hidden_initial:
+-                # Use the BoundField's initial as this is the value passed to
+-                # the widget.
+-                initial_value = self[name].initial
+-            else:
+-                initial_prefixed_name = self.add_initial_prefix(name)
+-                hidden_widget = field.hidden_widget()
+-                try:
+-                    initial_value = field.to_python(
+-                        self._widget_data_value(hidden_widget, initial_prefixed_name)
+-                    )
+-                except ValidationError:
+-                    # Always assume data has changed if validation fails.
+-                    data.append(name)
+-                    continue
+-            if field.has_changed(initial_value, data_value):
+-                data.append(name)
+-        return data
+-
+-    @property
++        return [name for name, bf in self._bound_items() if bf._did_change()]
+     def media(self):
+         """Return all media required to render the widgets on this form."""
+         media = Media()
+@@ -469,28 +447,9 @@ class BaseForm:
+     def is_multipart(self):
+         """
+         Return True if the form needs to be multipart-encoded, i.e. it has
+-        FileInput, or False otherwise.
+-        """
+-        return any(field.widget.needs_multipart_form for field in self.fields.values())
+-
+-    def hidden_fields(self):
+-        """
+-        Return a list of all the BoundField objects that are hidden fields.
+-        Useful for manual form layout in templates.
+-        """
+-        return [field for field in self if field.is_hidden]
+-
+-    def visible_fields(self):
+-        """
+-        Return a list of BoundField objects that aren't hidden fields.
+-        The opposite of the hidden_fields() method.
+-        """
+-        return [field for field in self if not field.is_hidden]
+-
+-    def get_initial_for_field(self, field, field_name):
+-        """
+-        Return initial data for field on form. Use initial data from the form
+-        or the field, in that order. Evaluate callable values.
++        @cached_property
++        def changed_data(self):
++            return [name for name, bf in self._bound_items() if bf._did_change()]
+         """
+         value = self.initial.get(field_name, field.initial)
+         if callable(value):
+diff --git a/test_results.log b/test_results.log
+new file mode 100644
+index 0000000000..58369858e0
+--- /dev/null
++++ b/test_results.log
+@@ -0,0 +1,17 @@
++Testing against Django installed in '/testbed/django' with up to 8 processes
++Traceback (most recent call last):
++  File "tests/runtests.py", line 659, in <module>
++    failures = django_tests(
++  File "tests/runtests.py", line 364, in django_tests
++    test_labels, state = setup_run_tests(verbosity, start_at, start_after, test_labels)
++  File "tests/runtests.py", line 287, in setup_run_tests
++    test_modules, state = setup_collect_tests(start_at, start_after, test_labels=test_labels)
++  File "tests/runtests.py", line 202, in setup_collect_tests
++    'INSTALLED_APPS': settings.INSTALLED_APPS,
++  File "/testbed/django/conf/__init__.py", line 69, in __getattr__
++    self._setup(name)
++  File "/testbed/django/conf/__init__.py", line 56, in _setup
++    self._wrapped = Settings(settings_module)
++  File "/testbed/django/conf/__init__.py", line 163, in __init__
++    warnings.warn(
++django.utils.deprecation.RemovedInDjango50Warning: The default value of USE_TZ will change from False to True in Django 5.0. Set USE_TZ to False in your project settings if you want to keep the current default behavior.
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/auth_tests/settings.py b/tests/auth_tests/settings.py
+index 5de7f3be45..ea365c7628 100644
+--- a/tests/auth_tests/settings.py
++++ b/tests/auth_tests/settings.py
+@@ -17,3 +17,6 @@ AUTH_TEMPLATES = [{
+         ],
+     },
+ }]
++USE_TZ = False
++DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
++DATABASES['other'] = {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}

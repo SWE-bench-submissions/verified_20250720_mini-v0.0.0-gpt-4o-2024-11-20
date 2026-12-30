@@ -1,0 +1,66 @@
+diff --git a/django/db/models/custom_managers.py b/django/db/models/custom_managers.py
+new file mode 100644
+index 0000000000..d07194597e
+--- /dev/null
++++ b/django/db/models/custom_managers.py
+@@ -0,0 +1,6 @@
++from django.db import models
++
++class OptimizedDeleteManager(models.Manager):
++    def get_queryset(self):
++        # Customize the queryset to fetch only necessary fields
++        return super().get_queryset().only('id')
+diff --git a/django/db/models/fields/related.py b/django/db/models/fields/related.py
+index 2eb802e570..3adbfd0ceb 100644
+--- a/django/db/models/fields/related.py
++++ b/django/db/models/fields/related.py
+@@ -1063,6 +1063,7 @@ def create_many_to_many_intermediary_model(field, klass):
+     })
+     # Construct and return the new class.
+     return type(name, (models.Model,), {
++        "objects": OptimizedDeleteManager(),
+         'Meta': meta,
+         '__module__': klass.__module__,
+         from_: models.ForeignKey(
+diff --git a/tests/auth_tests/settings.py b/tests/auth_tests/settings.py
+index 9fd71dfe87..d148111999 100644
+--- a/tests/auth_tests/settings.py
++++ b/tests/auth_tests/settings.py
+@@ -16,3 +16,4 @@ AUTH_TEMPLATES = [{
+         ],
+     },
+ }]
++SECRET_KEY = 'temporary_secret_key'
+diff --git a/tests/test_optimized_delete.py b/tests/test_optimized_delete.py
+new file mode 100644
+index 0000000000..381e19572b
+--- /dev/null
++++ b/tests/test_optimized_delete.py
+@@ -0,0 +1,27 @@
++from django.test import TestCase
++from django.db import models
++
++class ThroughModelTest(TestCase):
++    def setUp(self):
++        class Parent(models.Model):
++            name = models.CharField(max_length=100)
++
++        class Child(models.Model):
++            name = models.CharField(max_length=100)
++            parents = models.ManyToManyField(Parent, through='ParentChild')
++
++        class ParentChild(models.Model):
++            parent = models.ForeignKey(Parent, on_delete=models.CASCADE)
++            child = models.ForeignKey(Child, on_delete=models.CASCADE)
++
++        self.Parent = Parent
++        self.Child = Child
++        self.ParentChild = ParentChild
++
++        parent = Parent.objects.create(name="Parent 1")
++        child = Child.objects.create(name="Child 1")
++        ParentChild.objects.create(parent=parent, child=child)
++
++    def test_delete_optimization(self):
++        with self.assertNumQueries(1):
++            self.ParentChild.objects.all().delete()

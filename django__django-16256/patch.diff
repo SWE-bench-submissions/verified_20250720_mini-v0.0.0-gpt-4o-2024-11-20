@@ -1,0 +1,206 @@
+diff --git a/django/db/models/fields/related_descriptors.py b/django/db/models/fields/related_descriptors.py
+index c5d87f647a..adaaea7580 100644
+--- a/django/db/models/fields/related_descriptors.py
++++ b/django/db/models/fields/related_descriptors.py
+@@ -789,29 +789,47 @@ def create_reverse_many_to_one_manager(superclass, rel):
+             self._check_fk_val()
+             kwargs[self.field.name] = self.instance
+             db = router.db_for_write(self.model, instance=self.instance)
+-            return super(RelatedManager, self.db_manager(db)).create(**kwargs)
+-
+-        create.alters_data = True
+-
+-        def get_or_create(self, **kwargs):
+-            self._check_fk_val()
+-            kwargs[self.field.name] = self.instance
+-            db = router.db_for_write(self.model, instance=self.instance)
+-            return super(RelatedManager, self.db_manager(db)).get_or_create(**kwargs)
+-
+-        get_or_create.alters_data = True
+-
+-        def update_or_create(self, **kwargs):
++        async def acreate(self, **kwargs):
++            from asgiref.sync import sync_to_async
++            return await sync_to_async(self.create)(**kwargs)
++
++        acreate.alters_data = True
++        async def aget_or_create(self, **kwargs):
++            from asgiref.sync import sync_to_async
++            return await sync_to_async(self.get_or_create)(**kwargs)
++
++            aget_or_create.alters_data = True
++        async def aupdate_or_create(self, defaults=None, **kwargs):
++                    from asgiref.sync import sync_to_async
++                    return await sync_to_async(self.update_or_create)(defaults=defaults, **kwargs)
++                    
++                    aupdate_or_create.alters_data = True
++
++    
++    
++    return super(RelatedManager, self.db_manager(db)).create(**kwargs)
++    
++    create.alters_data = True
++
++def get_or_create(self, **kwargs):
++    self._check_fk_val()
++    kwargs[self.field.name] = self.instance
++    db = router.db_for_write(self.model, instance=self.instance)
++    return super(RelatedManager, self.db_manager(db)).get_or_create(**kwargs)
++
++    get_or_create.alters_data = True
++
++    def update_or_create(self, **kwargs):
+             self._check_fk_val()
+             kwargs[self.field.name] = self.instance
+             db = router.db_for_write(self.model, instance=self.instance)
+             return super(RelatedManager, self.db_manager(db)).update_or_create(**kwargs)
+ 
+-        update_or_create.alters_data = True
++    update_or_create.alters_data = True
+ 
+         # remove() and clear() are only provided if the ForeignKey can have a
+         # value of null.
+-        if rel.field.null:
++    if rel.field.null:
+ 
+             def remove(self, *objs, bulk=True):
+                 if not objs:
+@@ -860,7 +878,7 @@ def create_reverse_many_to_one_manager(superclass, rel):
+ 
+             _clear.alters_data = True
+ 
+-        def set(self, objs, *, bulk=True, clear=False):
++    def set(self, objs, *, bulk=True, clear=False):
+             self._check_fk_val()
+             # Force evaluation of `objs` in case it's a queryset whose value
+             # could be affected by `manager.clear()`. Refs #19816.
+@@ -886,7 +904,7 @@ def create_reverse_many_to_one_manager(superclass, rel):
+             else:
+                 self.add(*objs, bulk=bulk)
+ 
+-        set.alters_data = True
++    set.alters_data = True
+ 
+     return RelatedManager
+ 
+@@ -1181,6 +1199,32 @@ def create_forward_many_to_many_manager(superclass, rel, reverse):
+                     self.remove(*old_ids)
+                     self.add(*new_objs, through_defaults=through_defaults)
+ 
++        async def aupdate_or_create(self, *, through_defaults=None, defaults=None, **kwargs):
++            from asgiref.sync import sync_to_async
++            obj, created = await sync_to_async(super(ManyRelatedManager, self.db_manager(router.db_for_write(self.instance.__class__, instance=self.instance))).update_or_create)(defaults=defaults, **kwargs)
++            if created:
++                self.add(obj, through_defaults=through_defaults)
++            return obj, created
++
++        aupdate_or_create.alters_data = True
++
++        async def aget_or_create(self, *, through_defaults=None, **kwargs):
++            from asgiref.sync import sync_to_async
++            obj, created = await sync_to_async(super(ManyRelatedManager, self.db_manager(router.db_for_write(self.instance.__class__, instance=self.instance))).get_or_create)(**kwargs)
++            if created:
++                self.add(obj, through_defaults=through_defaults)
++            return obj, created
++
++        aget_or_create.alters_data = True
++
++        async def acreate(self, *, through_defaults=None, **kwargs):
++            from asgiref.sync import sync_to_async
++            new_obj = await sync_to_async(super(ManyRelatedManager, self.db_manager(router.db_for_write(self.instance.__class__, instance=self.instance))).create)(**kwargs)
++            self.add(new_obj, through_defaults=through_defaults)
++            return new_obj
++
++        acreate.alters_data = True
++
+         set.alters_data = True
+ 
+         def create(self, *, through_defaults=None, **kwargs):
+diff --git a/test_async_methods.py b/test_async_methods.py
+new file mode 100644
+index 0000000000..905d442212
+--- /dev/null
++++ b/test_async_methods.py
+@@ -0,0 +1,82 @@
++from django.apps import AppConfig
++
++class MainAppConfig(AppConfig):
++    default_auto_field = "django.db.models.AutoField"
++    name = "__main__"
++
++import django
++from django.conf import settings
++
++settings.configure(
++    INSTALLED_APPS=[
++        "django.contrib.contenttypes",
++        "django.contrib.auth",
++        "__main__",
++    ],
++    DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++)
++django.setup()
++
++from django.core.management import call_command
++call_command("makemigrations", "__main__")
++call_command("migrate")
++call_command("makemigrations", "__main__")
++call_command("migrate")
++INSTALLED_APPS=[
++        "django.contrib.contenttypes",
++        "django.contrib.auth",
++        "__main__",
++    ],
++DATABASES={
++        "default": {
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++call_command("makemigrations", "__main__")
++
++
++INSTALLED_APPS=[
++        "django.contrib.contenttypes",
++        "django.contrib.auth",
++        "__main__",
++    ],
++DATABASES={
++        "default": {
++
++            "ENGINE": "django.db.backends.sqlite3",
++            "NAME": ":memory:",
++        }
++    },
++
++import asyncio
++from django.db import models
++from asgiref.sync import sync_to_async
++
++# Define test models
++class Parent(models.Model):
++    name = models.CharField(max_length=100)
++
++class Child(models.Model):
++    name = models.CharField(max_length=100)
++    parent = models.ForeignKey(Parent, related_name="children", on_delete=models.CASCADE)
++
++# Test async methods
++async def test_async_methods():
++    parent = await sync_to_async(Parent.objects.create)(name="Parent1")
++    child, created = await parent.children.acreate(name="Child1")
++    print(f"Child created: {child.name}, Created: {created}")
++
++    child, created = await parent.children.aget_or_create(name="Child1")
++    print(f"Child fetched: {child.name}, Created: {created}")
++
++    child, created = await parent.children.aupdate_or_create(defaults={"name": "UpdatedChild1"}, name="Child1")
++    print(f"Child updated: {child.name}, Created: {created}")
++
++# Run the test
++asyncio.run(test_async_methods())

@@ -1,0 +1,94 @@
+diff --git a/lib/matplotlib/mpl-data/matplotlibrc b/lib/matplotlib/mpl-data/matplotlibrc
+index 86f70a23da..fd2239dcb7 100644
+--- a/lib/matplotlib/mpl-data/matplotlibrc
++++ b/lib/matplotlib/mpl-data/matplotlibrc
+@@ -212,8 +212,10 @@
+ ## * FONT                                                                    *
+ ## ***************************************************************************
+ ## The font properties used by `text.Text`.
+-## See https://matplotlib.org/stable/api/font_manager_api.html for more information
+-## on font properties.  The 6 font properties used for font matching are
++# Whether to parse math expressions in text.
++text.parse_math : False
++# Whether to use antialiasing for text rendering.
++text.antialiased : True
+ ## given below with their default values.
+ ##
+ ## The font.family property can take either a single or multiple entries of any
+@@ -299,9 +301,6 @@
+                          # is provided solely to allow old test images to remain
+                          # unchanged.  Set to 6 to obtain previous behavior.
+                          # Values  other than 0 or 6 have no defined meaning.
+-#text.antialiased: True  # If True (default), the text will be antialiased.
+-                         # This only affects raster outputs.
+-#text.parse_math: True  # Use mathtext if there is an even number of unescaped
+                         # dollar signs.
+ 
+ 
+diff --git a/lib/matplotlib/text.py b/lib/matplotlib/text.py
+index 4591316cf9..36489e9842 100644
+--- a/lib/matplotlib/text.py
++++ b/lib/matplotlib/text.py
+@@ -135,6 +135,7 @@ class Text(Artist):
+         super().__init__()
+         self._x, self._y = x, y
+         self._text = ''
++        self._antialiased = mpl.rcParams["text.antialiased"]
+         self._reset_visual_defaults(
+             text=text,
+             color=color,
+@@ -736,6 +737,7 @@ class Text(Artist):
+             gc = renderer.new_gc()
+             gc.set_foreground(self.get_color())
+             gc.set_alpha(self.get_alpha())
++            gc.set_antialiased(self._antialiased)
+             gc.set_url(self._url)
+             self._set_gc_clip(gc)
+ 
+@@ -2000,3 +2002,25 @@ or callable, default: value of *xycoords*
+ 
+ 
+ _docstring.interpd.update(Annotation=Annotation.__init__.__doc__)
++
++    def set_antialiased(self, antialiased):
++        """
++        Set the antialiasing state for the text.
++    
++        Parameters
++        ----------
++        antialiased : bool
++            Whether to use antialiasing for rendering the text.
++        """
++        self._antialiased = antialiased
++    
++    def get_antialiased(self):
++        """
++        Get the antialiasing state for the text.
++    
++            Returns
++            -------
++            bool
++                The antialiasing state.
++            """
++        return self._antialiased
+diff --git a/test_antialiasing.py b/test_antialiasing.py
+new file mode 100644
+index 0000000000..a1ec512d18
+--- /dev/null
++++ b/test_antialiasing.py
+@@ -0,0 +1,15 @@
++import matplotlib.pyplot as plt
++from matplotlib.text import Text
++
++# Create a figure and axis
++fig, ax = plt.subplots()
++
++# Create a Text object
++text = Text(x=0.5, y=0.5, text="Antialiasing Test", color="blue")
++text.set_antialiased(True)  # Enable antialiasing
++
++# Add the text to the axis
++ax.add_artist(text)
++
++# Render the plot
++plt.show()

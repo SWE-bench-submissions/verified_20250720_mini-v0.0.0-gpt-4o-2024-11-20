@@ -1,0 +1,133 @@
+diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py
+index 90fc31bee5..aa90d49b05 100644
+--- a/django/db/migrations/operations/models.py
++++ b/django/db/migrations/operations/models.py
+@@ -141,6 +141,16 @@ class CreateModel(ModelOperation):
+         ):
+             return []
+         elif (
++                    fields=self.fields,
++
++                    options=self.options,
++
++                    bases=self.bases,
++
++
++                ),
++
++            ]
+             isinstance(operation, RenameModel)
+             and self.name_lower == operation.old_name_lower
+         ):
+@@ -154,6 +164,16 @@ class CreateModel(ModelOperation):
+                 ),
+             ]
+         elif (
++                    fields=self.fields,
++
++                    options=self.options,
++
++                    bases=self.bases,
++
++
++                ),
++
++            ]
+             isinstance(operation, AlterModelOptions)
+             and self.name_lower == operation.name_lower
+         ):
+@@ -171,6 +191,16 @@ class CreateModel(ModelOperation):
+                 ),
+             ]
+         elif (
++                    fields=self.fields,
++
++                    options=self.options,
++
++                    bases=self.bases,
++
++
++                ),
++
++            ]
+             isinstance(operation, AlterTogetherOptionOperation)
+             and self.name_lower == operation.name_lower
+         ):
+@@ -187,6 +217,16 @@ class CreateModel(ModelOperation):
+                 ),
+             ]
+         elif (
++                    fields=self.fields,
++
++                    options=self.options,
++
++                    bases=self.bases,
++
++
++                ),
++
++            ]
+             isinstance(operation, AlterOrderWithRespectTo)
+             and self.name_lower == operation.name_lower
+         ):
+@@ -203,6 +243,16 @@ class CreateModel(ModelOperation):
+                 ),
+             ]
+         elif (
++                    fields=self.fields,
++
++                    options=self.options,
++
++                    bases=self.bases,
++
++
++                ),
++
++            ]
+             isinstance(operation, FieldOperation)
+             and self.name_lower == operation.model_name_lower
+         ):
+@@ -644,6 +694,16 @@ class AlterOrderWithRespectTo(ModelOptionOperation):
+             # Add a field if we need to (altering the column is untouched as
+             # it's likely a rename)
+             elif (
++                    fields=self.fields,
++
++                    options=self.options,
++
++                    bases=self.bases,
++
++
++                ),
++
++            ]
+                 to_model._meta.order_with_respect_to
+                 and not from_model._meta.order_with_respect_to
+             ):
+diff --git a/test_migration_optimization.py b/test_migration_optimization.py
+new file mode 100644
+index 0000000000..17bdf9fb93
+--- /dev/null
++++ b/test_migration_optimization.py
+@@ -0,0 +1,21 @@
++from django.db.migrations.operations.models import CreateModel, AlterModelManagers
++
++# Simulate CreateModel operation
++create_model_op = CreateModel(
++    name="TestModel",
++    fields=[("id", "models.AutoField(primary_key=True)")],
++    options={"verbose_name": "Test Model"},
++    managers=[("objects", "models.Manager()")],
++)
++
++# Simulate AlterModelManagers operation
++alter_managers_op = AlterModelManagers(
++    name="TestModel",
++    managers=[("custom_manager", "models.Manager()")],
++)
++
++# Attempt to reduce CreateModel + AlterModelManagers
++optimized_ops = create_model_op.reduce(alter_managers_op, app_label="test_app")
++
++# Output the result
++print("Optimized Operations:", optimized_ops)

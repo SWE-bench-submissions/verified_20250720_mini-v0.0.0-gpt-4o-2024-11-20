@@ -1,0 +1,53 @@
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 00000000..c70f511e
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,17 @@
++import xarray as xr
++
++# Define a custom class with a "values" property
++class HasValues:
++    values = 5
++
++# Create DataArrays
++good_indexed = xr.DataArray([None])
++bad_indexed = xr.DataArray([None])
++
++# Assign values
++good_indexed.loc[{'dim_0': 0}] = set()
++bad_indexed.loc[{'dim_0': 0}] = HasValues()
++
++# Print results
++print("good_indexed.values:", good_indexed.values)
++print("bad_indexed.values:", bad_indexed.values)
+diff --git a/xarray/core/variable.py b/xarray/core/variable.py
+index 45553eb9..2aaa168b 100644
+--- a/xarray/core/variable.py
++++ b/xarray/core/variable.py
+@@ -218,7 +218,7 @@ def as_compatible_data(data, fastpath=False):
+         data = np.timedelta64(getattr(data, "value", data), "ns")
+ 
+     # we don't want nested self-described arrays
+-    data = getattr(data, "values", data)
++    if not hasattr(data, "values") or isinstance(data, (np.ndarray, pd.Series, pd.DataFrame)): data = getattr(data, "values", data)
+ 
+     if isinstance(data, np.ma.MaskedArray):
+         mask = np.ma.getmaskarray(data)
+diff --git a/xarray/tests/test_variable.py b/xarray/tests/test_variable.py
+index e1ae3e1f..75486134 100644
+--- a/xarray/tests/test_variable.py
++++ b/xarray/tests/test_variable.py
+@@ -2388,3 +2388,12 @@ class TestBackendIndexing:
+         v = Variable(dims=("x", "y"), data=CopyOnWriteArray(DaskIndexingAdapter(da)))
+         self.check_orthogonal_indexing(v)
+         self.check_vectorized_indexing(v)
++
++def test_setitem_with_values_property():
++    class HasValues:
++        values = 5
++
++    var = Variable(["dim_0"], [None])
++    var[0] = HasValues()
++
++    assert isinstance(var[0].item(), HasValues)

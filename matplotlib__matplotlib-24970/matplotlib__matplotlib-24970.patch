@@ -1,0 +1,61 @@
+diff --git a/django/core/validators.py b/django/core/validators.py
+index a385819510..1e932f09ab 100644
+--- a/django/core/validators.py
++++ b/django/core/validators.py
+@@ -101,6 +101,8 @@ class URLValidator(RegexValidator):
+     def __call__(self, value):
+         if not isinstance(value, str):
+             raise ValidationError(self.message, code=self.code, params={'value': value})
++        if any(char in value for char in ["\n", "\r", "\t"]):
++            raise ValidationError(self.message, code=self.code, params={"value": value})
+         # Check if the scheme is valid.
+         scheme = value.split('://')[0].lower()
+         if scheme not in self.schemes:
+diff --git a/tests/test_settings.py b/tests/test_settings.py
+new file mode 100644
+index 0000000000..c9a8ca49ef
+--- /dev/null
++++ b/tests/test_settings.py
+@@ -0,0 +1,42 @@
++INSTALLED_APPS = [
++    'django.contrib.admin', 'django.contrib.auth', 'django.contrib.sessions', 'django.contrib.staticfiles', 'django.contrib.messages', 'django.contrib.contenttypes', 'django.contrib.sites',
++]
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++
++LANGUAGE_CODE = 'en-us'
++USE_I18N = True
++USE_L10N = True
++USE_TZ = True
++SITE_ID = 1
++MIDDLEWARE = [
++    'django.contrib.sessions.middleware.SessionMiddleware', 'django.contrib.auth.middleware.AuthenticationMiddleware', 'django.contrib.messages.middleware.MessageMiddleware',
++    'django.middleware.common.CommonMiddleware',
++    'django.middleware.csrf.CsrfViewMiddleware',
++]
++ROOT_URLCONF = 'tests.urls'
++TEMPLATES = [
++    {
++        'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        'DIRS': [],
++        'APP_DIRS': True,
++        'OPTIONS': {
++            'context_processors': [
++        'django.contrib.auth.context_processors.auth', 'django.contrib.messages.context_processors.messages',
++                'django.template.context_processors.debug',
++                'django.template.context_processors.request',
++            ],
++        },
++    },
++]
++USE_TZ = True
++ALLOWED_HOSTS = ['*']
++STATIC_URL = '/static/'
++LANGUAGE_CODE = 'en-us'
++TIME_ZONE = 'UTC'
++DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'

@@ -1,0 +1,37 @@
+diff --git a/lib/matplotlib/axis.py b/lib/matplotlib/axis.py
+index c0e706e2b3..9dc7741923 100644
+--- a/lib/matplotlib/axis.py
++++ b/lib/matplotlib/axis.py
+@@ -969,7 +969,7 @@ class Axis(martist.Artist):
+                     self._major_tick_kw.get('label1On', False)
+                     or self._major_tick_kw.get('label2On', False))
+             if 'labelcolor' in kwtrans:
+-                self.offsetText.set_color(kwtrans['labelcolor'])
++                self.offsetText.set_color(kwtrans["tick.color"] if kwtrans["labelcolor"] == "inherit" else kwtrans["labelcolor"])
+ 
+         self.stale = True
+ 
+diff --git a/test_offset_text_color.py b/test_offset_text_color.py
+new file mode 100644
+index 0000000000..4f8a3fcac3
+--- /dev/null
++++ b/test_offset_text_color.py
+@@ -0,0 +1,14 @@
++import matplotlib.pyplot as plt
++
++# Update rcParams to set ytick.labelcolor to red
++plt.rcParams.update({'ytick.labelcolor': 'red'})
++
++# Create a figure and axis
++fig = plt.figure()
++ax = fig.add_subplot(1, 1, 1)
++
++# Plot some data
++ax.plot([1.01e9, 1.02e9, 1.03e9])
++
++# Save the figure to visually inspect the offsetText color
++fig.savefig("test_output.png")
+diff --git a/test_output.png b/test_output.png
+new file mode 100644
+index 0000000000..56d3f03869
+Binary files /dev/null and b/test_output.png differ

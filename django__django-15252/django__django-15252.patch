@@ -1,0 +1,75 @@
+diff --git a/django/db/backends/postgresql/client.py b/django/db/backends/postgresql/client.py
+index 4c9bd63546..d49c9da7bd 100644
+--- a/django/db/backends/postgresql/client.py
++++ b/django/db/backends/postgresql/client.py
+@@ -32,9 +32,13 @@ class DatabaseClient(BaseDatabaseClient):
+             args += ["-h", host]
+         if port:
+             args += ["-p", str(port)]
+-        if dbname:
+-            args += [dbname]
++
++
++
++
+         args.extend(parameters)
++        if dbname:
++            args.append(dbname)
+ 
+         env = {}
+         if passwd:
+diff --git a/test_dbshell.py b/test_dbshell.py
+new file mode 100644
+index 0000000000..469d1e953c
+--- /dev/null
++++ b/test_dbshell.py
+@@ -0,0 +1,49 @@
++from django.db.backends.postgresql.client import DatabaseClient
++
++# Simulate settings and parameters
++settings_dict = {
++    "HOST": "localhost",
++    "PORT": "5432",
++    "NAME": "testdb",
++    "USER": "testuser",
++    "PASSWORD": "testpassword",
++    "OPTIONS": {}
++}
++parameters = ["-c", "SELECT * FROM test_table;"]
++
++# Get the command arguments and environment
++args, env = DatabaseClient.settings_to_cmd_args_env(settings_dict, parameters)
++
++# Print the results for verification
++print("Args:", args)
++print("Env:", env)
++
++# Edge case 1: No parameters
++settings_dict_no_params = {
++    "HOST": "localhost",
++    "PORT": "5432",
++    "NAME": "testdb",
++    "USER": "testuser",
++    "PASSWORD": "testpassword",
++    "OPTIONS": {}
++}
++parameters_no_params = []
++
++args, env = DatabaseClient.settings_to_cmd_args_env(settings_dict_no_params, parameters_no_params)
++print("Args (no parameters):", args)
++print("Env (no parameters):", env)
++
++# Edge case 2: No database name
++settings_dict_no_dbname = {
++    "HOST": "localhost",
++    "PORT": "5432",
++    "NAME": "",
++    "USER": "testuser",
++    "PASSWORD": "testpassword",
++    "OPTIONS": {}
++}
++parameters_no_dbname = ["-c", "SELECT 1;"]
++
++args, env = DatabaseClient.settings_to_cmd_args_env(settings_dict_no_dbname, parameters_no_dbname)
++print("Args (no dbname):", args)
++print("Env (no dbname):", env)

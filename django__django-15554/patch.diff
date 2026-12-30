@@ -1,0 +1,92 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 54f3258eac..08c17a5f00 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -730,7 +730,7 @@ class Query(BaseExpression):
+             for name in parts[:-1]:
+                 old_model = cur_model
+                 if name in self._filtered_relations:
+-                    name = self._filtered_relations[name].relation_name
++                    for fr in self._filtered_relations[name]: name = fr.relation_name
+                 source = opts.get_field(name)
+                 if is_reverse_o2o(source):
+                     cur_model = source.related_model
+@@ -1598,7 +1598,7 @@ class Query(BaseExpression):
+                         "relations deeper than the relation_name (got %r for "
+                         "%r)." % (lookup, filtered_relation.relation_name)
+                     )
+-        self._filtered_relations[filtered_relation.alias] = filtered_relation
++        self._filtered_relations[filtered_relation.alias] .append( filtered_relation)
+ 
+     def names_to_path(self, names, opts, allow_many=True, fail_on_missing=False):
+         """
+@@ -1631,7 +1631,8 @@ class Query(BaseExpression):
+                 if name in self.annotation_select:
+                     field = self.annotation_select[name].output_field
+                 elif name in self._filtered_relations and pos == 0:
+-                    filtered_relation = self._filtered_relations[name]
++                                        for filtered_relation in self._filtered_relations[name]::
++                                                            for filtered_relation in self._filtered_relations[name]
+                     if LOOKUP_SEP in filtered_relation.relation_name:
+                         parts = filtered_relation.relation_name.split(LOOKUP_SEP)
+                         filtered_relation_path, field, _, _ = self.names_to_path(
+@@ -2120,7 +2121,7 @@ class Query(BaseExpression):
+                         *get_field_names_from_opts(opts),
+                         *self.extra,
+                         *self.annotation_select,
+-                        *self._filtered_relations,
++                        *[fr.relation_name for fr_list in self._filtered_relations.values() for fr in fr_list],
+                     ]
+                 )
+                 raise FieldError(
+diff --git a/test_filtered_relation.py b/test_filtered_relation.py
+new file mode 100644
+index 0000000000..3f9d751340
+--- /dev/null
++++ b/test_filtered_relation.py
+@@ -0,0 +1,45 @@
++from django.db import models
++from django.db.models import FilteredRelation, Q, F, Case, When
++
++# Define models for testing
++class Nested(models.Model):
++    zone = models.CharField(max_length=100, null=True)
++    is_all = models.BooleanField(default=False)
++    price = models.DecimalField(max_digits=10, decimal_places=2)
++
++class MyRelation(models.Model):
++    nested = models.ForeignKey(Nested, on_delete=models.CASCADE)
++    zone = models.CharField(max_length=100, null=True)
++
++class TestModel(models.Model):
++    myrelation = models.ForeignKey(MyRelation, on_delete=models.CASCADE)
++
++# Create test data
++Nested.objects.create(zone="Zone1", is_all=True, price=100.00)
++Nested.objects.create(zone="Zone1", is_all=False, price=200.00)
++relation = MyRelation.objects.create(nested_id=1, zone="Zone1")
++TestModel.objects.create(myrelation=relation)
++
++# Query using multiple FilteredRelation objects
++qs = TestModel.objects.alias(
++    relation_zone=FilteredRelation(
++        "myrelation__nested",
++        condition=Q(myrelation__nested__zone=F("myrelation__zone"))
++    ),
++    relation_all=FilteredRelation(
++        "myrelation__nested",
++        condition=Q(myrelation__nested__is_all=True)
++    ),
++    price_zone=F("relation_zone__price")
++).annotate(
++    price_final=Case(
++        When(
++            price_zone__isnull=True,
++            then=F("relation_all__price"),
++        ),
++        default=F("price_zone")
++    )
++)
++
++# Print the SQL query to verify multiple joins
++print(str(qs.query))

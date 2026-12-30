@@ -1,0 +1,49 @@
+diff --git a/django/contrib/sessions/backends/signed_cookies.py b/django/contrib/sessions/backends/signed_cookies.py
+index dc41c6f12b..6a33a42523 100644
+--- a/django/contrib/sessions/backends/signed_cookies.py
++++ b/django/contrib/sessions/backends/signed_cookies.py
+@@ -12,6 +12,7 @@ class SessionStore(SessionBase):
+         try:
+             return signing.loads(
+                 self.session_key,
++                fallback_keys=map(lambda key: signing._cookie_signer_key(key), settings.SECRET_KEY_FALLBACKS),
+                 serializer=self.serializer,
+                 # This doesn't handle non-default expiry dates, see #19201
+                 max_age=self.get_session_cookie_age(),
+diff --git a/test_signed_cookies.py b/test_signed_cookies.py
+new file mode 100644
+index 0000000000..4aba132d85
+--- /dev/null
++++ b/test_signed_cookies.py
+@@ -0,0 +1,31 @@
++from django.conf import settings
++from django.contrib.sessions.backends.signed_cookies import SessionStore
++from django.core.signing import BadSignature
++
++# Configure settings for testing
++settings.configure(
++    SECRET_KEY="new_secret_key",
++    SECRET_KEY_FALLBACKS=["old_secret_key"],
++    SESSION_COOKIE_NAME="sessionid",
++    SESSION_ENGINE="django.contrib.sessions.backends.signed_cookies",
++)
++
++# Create a session store and save a session with the old secret key
++session = SessionStore()
++session["user_id"] = 1
++session.save()
++
++# Simulate a session key signed with the old secret key
++old_session_key = session.session_key
++
++# Reconfigure to use the new secret key and fallback
++settings.SECRET_KEY = "new_secret_key"
++settings.SECRET_KEY_FALLBACKS = ["old_secret_key"]
++
++# Load the session using the fallback key
++session = SessionStore(session_key=old_session_key)
++try:
++    data = session.load()
++    print("Session loaded successfully:", data)
++except BadSignature:
++    print("Failed to load session: BadSignature")

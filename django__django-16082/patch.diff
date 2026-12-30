@@ -1,0 +1,79 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 5e3c7cab82..c5d4ca6377 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -528,7 +528,8 @@ _connector_combinations = [
+             (fields.IntegerField, fields.FloatField, fields.FloatField),
+             (fields.FloatField, fields.IntegerField, fields.FloatField),
+         ]
+-        for connector in (
++        for connector in (\
++            Combinable.MOD,
+             Combinable.ADD,
+             Combinable.SUB,
+             Combinable.MUL,
+diff --git a/test_output.log b/test_output.log
+new file mode 100644
+index 0000000000..7fb6897097
+--- /dev/null
++++ b/test_output.log
+@@ -0,0 +1,48 @@
++Creating test database for alias 'default'...
++Testing against Django installed in '/testbed/django' with up to 8 processes
++Found 181 test(s).
++Cloning test database for alias 'default'...
++Cloning test database for alias 'default'...
++Cloning test database for alias 'default'...
++Cloning test database for alias 'default'...
++Cloning test database for alias 'default'...
++Cloning test database for alias 'default'...
++Cloning test database for alias 'default'...
++Cloning test database for alias 'default'...
++System check identified some issues:
++
++WARNINGS:
++expressions.Company: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.Employee: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.Experiment: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.Manager: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.Number: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.Result: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.SimulationRun: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.Time: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++expressions.UUID: (models.W042) Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
++	HINT: Configure the DEFAULT_AUTO_FIELD setting or the AppConfig.default_auto_field attribute to point to a subclass of AutoField, e.g. 'django.db.models.BigAutoField'.
++
++System check identified 9 issues (0 silenced).
++...........................................................................s....................................x....................................................................
++----------------------------------------------------------------------
++Ran 181 tests in 0.111s
++
++OK (skipped=1, expected failures=1)
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
++Destroying test database for alias 'default'...
+diff --git a/tests/auth_tests/settings.py b/tests/auth_tests/settings.py
+index 9cf7855d44..c20f6f7b14 100644
+--- a/tests/auth_tests/settings.py
++++ b/tests/auth_tests/settings.py
+@@ -19,3 +19,6 @@ AUTH_TEMPLATES = [
+         },
+     }
+ ]
++USE_TZ = False
++DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}}
++DATABASES['other'] = {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}

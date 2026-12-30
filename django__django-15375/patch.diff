@@ -1,0 +1,217 @@
+diff --git a/django/db/models/aggregates.py b/django/db/models/aggregates.py
+index 8c4eae7906..18dfd899a7 100644
+--- a/django/db/models/aggregates.py
++++ b/django/db/models/aggregates.py
+@@ -77,25 +77,50 @@ class Aggregate(Func):
+     def get_group_by_cols(self, alias=None):
+         return []
+ 
+-    def as_sql(self, compiler, connection, **extra_context):
+-        extra_context['distinct'] = 'DISTINCT ' if self.distinct else ''
+-        if self.filter:
+-            if connection.features.supports_aggregate_filter_clause:
+-                filter_sql, filter_params = self.filter.as_sql(compiler, connection)
+-                template = self.filter_template % extra_context.get('template', self.template)
+-                sql, params = super().as_sql(
+-                    compiler, connection, template=template, filter=filter_sql,
+-                    **extra_context
+-                )
+-                return sql, (*params, *filter_params)
+-            else:
+-                copy = self.copy()
+-                copy.filter = None
+-                source_expressions = copy.get_source_expressions()
+-                condition = When(self.filter, then=source_expressions[0])
+-                copy.set_source_expressions([Case(condition)] + source_expressions[1:])
+-                return super(Aggregate, copy).as_sql(compiler, connection, **extra_context)
+-        return super().as_sql(compiler, connection, **extra_context)
++            def as_sql(self, compiler, connection, **extra_context):
++                extra_context['distinct'] = 'DISTINCT ' if self.distinct else ''
++                if self.filter:
++                    if connection.features.supports_aggregate_filter_clause:
++                        filter_sql, filter_params = self.filter.as_sql(compiler, connection)
++                        template = self.filter_template % extra_context.get('template', self.template)
++                        sql, params = super().as_sql(
++                        compiler, connection, template=template, filter=filter_sql,
++                        **extra_context
++                                    )
++                                            return sql, (*params, *filter_params)
++                                            else:
++                            copy = self.copy()
++                        copy.filter = None
++                        source_expressions = copy.get_source_expressions()
++                        condition = When(self.filter, then=source_expressions[0])
++                        copy.set_source_expressions([Case(condition)] + source_expressions[1:])
++                        return super(Aggregate, copy).as_sql(compiler, connection, **extra_context)
++                        if self.default is not None:
++                        sql, params = super().as_sql(compiler, connection, **extra_context)
++                        default_sql, default_params = self.default.as_sql(compiler, connection)
++    coalesce_sql = f"COALESCE({sql}, {default_sql})"
++    return coalesce_sql, (*params, *default_params)
++    if self.default is not None:
++    sql, params = super().as_sql(compiler, connection, **extra_context)
++    default_sql, default_params = self.default.as_sql(compiler, connection)
++    coalesce_sql = f"COALESCE({sql}, {default_sql})"
++    return coalesce_sql, (*params, *default_params)
++    if self.default is not None:
++    sql, params = super().as_sql(compiler, connection, **extra_context)
++    default_sql, default_params = self.default.as_sql(compiler, connection)
++    coalesce_sql = f"COALESCE({sql}, {default_sql})"
++    return coalesce_sql, (*params, *default_params)
++    if self.default is not None:
++    sql, params = super().as_sql(compiler, connection, **extra_context)
++    default_sql, default_params = self.default.as_sql(compiler, connection)
++    coalesce_sql = f"COALESCE({sql}, {default_sql})"
++    return coalesce_sql, (*params, *default_params)
++    if self.default is not None:
++    sql, params = super().as_sql(compiler, connection, **extra_context)
++    default_sql, default_params = self.default.as_sql(compiler, connection)
++    coalesce_sql = f"COALESCE({sql}, {default_sql})"
++    return coalesce_sql, (*params, *default_params)
++    return super().as_sql(compiler, connection, **extra_context)
+ 
+     def _get_repr_options(self):
+         options = super()._get_repr_options()
+diff --git a/example/__init__.py b/example/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/example/apps.py b/example/apps.py
+new file mode 100644
+index 0000000000..6c1d6ca95b
+--- /dev/null
++++ b/example/apps.py
+@@ -0,0 +1,7 @@
++from django.apps import AppConfig
++
++class ExampleConfig(AppConfig):
++    def ready(self):
++        from .core import models
++    default_auto_field = 'django.db.models.BigAutoField'
++    name = 'example'
+diff --git a/example/core/__init__.py b/example/core/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/example/core/models.py b/example/core/models.py
+new file mode 100644
+index 0000000000..ad6ffd8fb0
+--- /dev/null
++++ b/example/core/models.py
+@@ -0,0 +1,5 @@
++from django.db import models
++
++class Book(models.Model):
++    id = models.AutoField(primary_key=True)
++    title = models.CharField(max_length=255)
+diff --git a/example/migrations/0001_initial.py b/example/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..a667a07d5f
+--- /dev/null
++++ b/example/migrations/0001_initial.py
+@@ -0,0 +1,21 @@
++# Generated by Django 4.1.dev20220129180115 on 2025-05-26 01:19
++
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    initial = True
++
++    dependencies = [
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Book',
++            fields=[
++                ('id', models.AutoField(primary_key=True, serialize=False)),
++                ('title', models.CharField(max_length=255)),
++            ],
++        ),
++    ]
+diff --git a/example/migrations/__init__.py b/example/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/manage.py b/manage.py
+new file mode 100755
+index 0000000000..2fb39583a0
+--- /dev/null
++++ b/manage.py
+@@ -0,0 +1,15 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
++    try:
++        from django.core.management import execute_from_command_line
++    except ImportError as exc:
++        raise ImportError(
++            "Couldn't import Django. Are you sure it's installed and "
++            "available on your PYTHONPATH environment variable? Did you "
++            "forget to activate a virtual environment?"
++        ) from exc
++    execute_from_command_line(sys.argv)
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..a553867dae
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,27 @@
++DEBUG = True
++LOGGING = {
++    'version': 1,
++    'disable_existing_loggers': False,
++    'handlers': {
++        'console': {
++            'class': 'logging.StreamHandler',
++        },
++    },
++    'loggers': {
++        'django.db.backends': {
++            'level': 'DEBUG',
++            'handlers': ['console'],
++        },
++    },
++}
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'example',
++]
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
+diff --git a/test_aggregate_fix.py b/test_aggregate_fix.py
+new file mode 100644
+index 0000000000..b9130ba0fa
+--- /dev/null
++++ b/test_aggregate_fix.py
+@@ -0,0 +1,23 @@
++import django
++from django.conf import settings
++django.setup()
++from django.db import connection
++from django.db.models import Sum, F
++from django.db.models.functions import Coalesce
++from example.core.models import Book
++
++# Test aggregate with default argument
++def test_aggregate_with_default():
++    try:
++        result = Book.objects.annotate(idx=F("id")).aggregate(Sum("id", default=0))
++        print("Test passed:", result)
++        print(connection.queries)
++    except Exception as e:
++        print("Raw SQL:", connection.queries)
++        print("Test failed:", e)
++    except Exception as e:
++        print("Raw SQL:", connection.queries)
++        print("Test failed:", e)
++
++if __name__ == "__main__":
++    test_aggregate_with_default()

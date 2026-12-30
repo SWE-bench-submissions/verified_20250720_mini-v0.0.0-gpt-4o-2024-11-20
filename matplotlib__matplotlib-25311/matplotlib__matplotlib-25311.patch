@@ -1,0 +1,29 @@
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index 773f545af..b74747d0d 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -221,6 +221,8 @@ class TestCaseFunction(Function):
+             # TestCase instance interacts with the results object, so better to only do it
+             # when absolutely needed
+             if self.config.getoption("usepdb"):
++                if hasattr(self._testcase, "__unittest_skip__"):
++                    return
+                 self._explicit_tearDown = self._testcase.tearDown
+                 setattr(self._testcase, "tearDown", lambda *args: None)
+ 
+diff --git a/testing/test_repro.py b/testing/test_repro.py
+new file mode 100644
+index 000000000..b44de6c32
+--- /dev/null
++++ b/testing/test_repro.py
+@@ -0,0 +1,10 @@
++import unittest
++
++class MyTestCase(unittest.TestCase):
++    def setUp(self):
++        print("setUp executed")
++    @unittest.skip("hello")
++    def test_one(self):
++        pass
++    def tearDown(self):
++        print("tearDown executed")

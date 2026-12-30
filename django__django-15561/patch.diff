@@ -1,0 +1,66 @@
+diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py
+index 9d6952df21..a82fac7b4c 100644
+--- a/django/db/backends/base/schema.py
++++ b/django/db/backends/base/schema.py
+@@ -1377,6 +1377,7 @@ class BaseDatabaseSchemaEditor:
+         # - changing an attribute that doesn't affect the schema
+         # - adding only a db_column and the column name is not changed
+         non_database_attrs = [
++        "choices",
+             "blank",
+             "db_column",
+             "editable",
+diff --git a/test_alterfield_choices.py b/test_alterfield_choices.py
+new file mode 100644
+index 0000000000..2575f600d7
+--- /dev/null
++++ b/test_alterfield_choices.py
+@@ -0,0 +1,48 @@
++from django.conf import settings
++settings.configure(DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}})
++import django
++django.setup()
++from django.db import migrations, models
++from django.db.migrations.state import ProjectState
++from django.db import connection
++from django.db.migrations.migration import Migration
++from django.db.backends.sqlite3.schema import DatabaseSchemaEditor
++from io import StringIO
++
++# Define a mock migration to test AlterField with choices
++class TestMigration(Migration):
++    operations = [
++        migrations.AlterField(
++            model_name="testmodel",
++            name="field",
++            field=models.CharField(max_length=10, choices=[("A", "Option A"), ("B", "Option B")]),
++        )
++    ]
++
++# Mock state and schema editor
++from django.db.migrations.state import ModelState
++from django.db import models
++
++class TestModel(models.Model):
++
++    field = models.CharField(max_length=10)
++
++    class Meta:
++
++        app_label = "test_app"
++state = ProjectState()
++state.add_model(ModelState(app_label="test_app", name="TestModel", fields=[("field", models.CharField(max_length=10))]))
++from django.db.migrations.state import ModelState
++
++schema_editor = DatabaseSchemaEditor(connection=connection)
++
++# Capture SQL output
++output = StringIO()
++schema_editor.execute = lambda sql, params=None: output.write(sql + "\n")
++
++# Apply migration
++migration = TestMigration("test_migration", "test_app")
++migration.apply(state, schema_editor)
++
++# Print captured SQL
++print(output.getvalue())

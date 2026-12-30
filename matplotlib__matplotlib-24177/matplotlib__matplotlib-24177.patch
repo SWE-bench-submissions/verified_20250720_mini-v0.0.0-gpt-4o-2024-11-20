@@ -1,0 +1,55 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 2412f815cd..08442f052f 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -6821,6 +6821,8 @@ such objects
+                     patch.sticky_edges.x[:] = patch.sticky_edges.y[:] = []
+ 
+         elif histtype.startswith('step'):
++            if density:
++                tops = (tops / np.diff(bins)) / tops.sum(axis=1, keepdims=True)
+             # these define the perimeter of the polygon
+             x = np.zeros(4 * len(bins) - 3)
+             y = np.zeros(4 * len(bins) - 3)
+diff --git a/test_histogram_issue.py b/test_histogram_issue.py
+new file mode 100644
+index 0000000000..aa701d56e2
+--- /dev/null
++++ b/test_histogram_issue.py
+@@ -0,0 +1,10 @@
++import numpy as np
++import matplotlib.pyplot as plt
++
++scale = 1.2
++test_random = np.random.randn(100000) * scale
++
++fig, ax = plt.subplots(1, 2, figsize=(20, 10))
++hist_bar = ax[0].hist(test_random, bins=100, density=True, histtype="bar")
++hist_step = ax[1].hist(test_random, bins=100, density=True, histtype="step")
++plt.savefig("test_histogram_output.png")
+diff --git a/test_histogram_output.png b/test_histogram_output.png
+new file mode 100644
+index 0000000000..d29eea9eef
+Binary files /dev/null and b/test_histogram_output.png differ
+diff --git a/verify_histogram.py b/verify_histogram.py
+new file mode 100644
+index 0000000000..0ca66d0968
+--- /dev/null
++++ b/verify_histogram.py
+@@ -0,0 +1,16 @@
++import numpy as np
++import matplotlib.pyplot as plt
++
++scale = 1.2
++test_random = np.random.randn(100000) * scale
++
++fig, ax = plt.subplots(1, 2, figsize=(20, 10))
++hist_bar = ax[0].hist(test_random, bins=100, density=True, histtype="bar")
++hist_step = ax[1].hist(test_random, bins=100, density=True, histtype="step")
++
++# Calculate the sum of densities for verification
++bar_density_sum = np.sum(hist_bar[0] * np.diff(hist_bar[1]))
++step_density_sum = np.sum(hist_step[0] * np.diff(hist_step[1]))
++
++print("Bar Density Sum:", bar_density_sum)
++print("Step Density Sum:", step_density_sum)

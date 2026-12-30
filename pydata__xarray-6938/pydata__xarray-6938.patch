@@ -1,0 +1,88 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 00000000..1ed3a31b
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,25 @@
++import numpy as np
++import xarray as xr
++
++# Create a dataset
++nz = 11
++ds = xr.Dataset(
++    data_vars={
++        "y": ("z", np.random.rand(nz)),
++        "lev": ("z", np.arange(nz) * 10),
++    },
++)
++
++# Perform operations as described in the PR
++ds2 = (
++    ds.swap_dims(z="lev")
++    .rename_dims(lev="z")
++    .reset_index("lev")
++    .reset_coords()
++)
++
++# Check if the original object is modified
++print("Original Dataset:")
++print(ds)
++print("\nModified Dataset:")
++print(ds2)
+diff --git a/reproduce_issue_extended.py b/reproduce_issue_extended.py
+new file mode 100644
+index 00000000..ecc560a5
+--- /dev/null
++++ b/reproduce_issue_extended.py
+@@ -0,0 +1,32 @@
++import numpy as np
++import xarray as xr
++
++# Create a dataset
++nz = 11
++ds = xr.Dataset(
++    data_vars={
++        "y": ("z", np.random.rand(nz)),
++        "lev": ("z", np.arange(nz) * 10),
++    },
++)
++
++# Perform operations as described in the PR
++ds2 = (
++    ds.swap_dims(z="lev")
++    .rename_dims(lev="z")
++    .reset_index("lev")
++    .reset_coords()
++)
++
++# Check if the original object is modified
++print("Original Dataset before swap_dims:")
++print(ds)
++
++# Perform swap_dims again and check for changes
++ds.swap_dims(z="lev")
++print("\nOriginal Dataset after swap_dims:")
++print(ds)
++
++# Check if the dimensions of any variable in the original dataset have changed
++for var_name, var in ds.variables.items():
++    print(f"\nVariable '{var_name}' dims: {var.dims}")
+diff --git a/xarray/tests/test_dataset.py b/xarray/tests/test_dataset.py
+index 9ea47163..46a0d626 100644
+--- a/xarray/tests/test_dataset.py
++++ b/xarray/tests/test_dataset.py
+@@ -6632,3 +6632,14 @@ def test_string_keys_typing() -> None:
+     ds = xr.Dataset(dict(x=da))
+     mapping = {"y": da}
+     ds.assign(variables=mapping)
++
++def test_swap_dims_no_modification() -> None:
++    original = Dataset({"x": [1, 2, 3], "y": ("x", list("abc")), "z": 42})
++    original_copy = original.copy(deep=True)
++
++    # Perform swap_dims
++    swapped = original.swap_dims({"x": "y"})
++
++    # Ensure the original dataset is not modified
++    assert_identical(original, original_copy)
++    assert swapped is not original

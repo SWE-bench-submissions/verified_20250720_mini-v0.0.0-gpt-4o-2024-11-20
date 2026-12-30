@@ -1,0 +1,43 @@
+diff --git a/django/utils/html.py b/django/utils/html.py
+index da1b5675ec..9ee4f953f8 100644
+--- a/django/utils/html.py
++++ b/django/utils/html.py
+@@ -61,7 +61,7 @@ _json_script_escapes = {
+ }
+ 
+ 
+-def json_script(value, element_id):
++def json_script(value, element_id=None):
+     """
+     Escape all the HTML/XML special characters with their unicode escapes, so
+     value is safe to be output anywhere except for inside a tag attribute. Wrap
+@@ -69,10 +69,10 @@ def json_script(value, element_id):
+     """
+     from django.core.serializers.json import DjangoJSONEncoder
+     json_str = json.dumps(value, cls=DjangoJSONEncoder).translate(_json_script_escapes)
+-    return format_html(
+-        '<script id="{}" type="application/json">{}</script>',
+-        element_id, mark_safe(json_str)
+-    )
++    if element_id:
++        return format_html("<script id=\"{}\" type=\"application/json\">{}</script>", element_id, mark_safe(json_str))
++    else:
++        return format_html("<script type=\"application/json\">{}</script>", mark_safe(json_str))
+ 
+ 
+ def conditional_escape(text):
+diff --git a/test_json_script.py b/test_json_script.py
+new file mode 100644
+index 0000000000..a5aaa4df27
+--- /dev/null
++++ b/test_json_script.py
+@@ -0,0 +1,9 @@
++from django.utils.html import json_script
++
++# Test json_script with element_id
++result_with_id = json_script({"key": "value"}, "test-id")
++print("With ID:", result_with_id)
++
++# Test json_script without element_id
++result_without_id = json_script({"key": "value"})
++print("Without ID:", result_without_id)

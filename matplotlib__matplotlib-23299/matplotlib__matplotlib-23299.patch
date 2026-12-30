@@ -1,0 +1,39 @@
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index 3a72ab606c..10752c9306 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -231,6 +231,16 @@ def _print_ComplexInfinity(self, expr):
+         return self._print_NaN(expr)
+ 
+     def _print_Mod(self, expr):
++        def _print_Min(self, expr):
++            return "min({})".format(", ".join(self._print(arg) for arg in expr.args))
++
++        def _print_Max(self, expr):
++            return "max({})".format(", ".join(self._print(arg) for arg in expr.args))
++    def _print_Min(self, expr):
++        return "min({})".format(", ".join(self._print(arg) for arg in expr.args))
++
++    def _print_Max(self, expr):
++        return "max({})".format(", ".join(self._print(arg) for arg in expr.args))
+         PREC = precedence(expr)
+         return ('{} % {}'.format(*map(lambda x: self.parenthesize(x, PREC), expr.args)))
+ 
+diff --git a/test_min_max.py b/test_min_max.py
+new file mode 100644
+index 0000000000..2b52eac7f8
+--- /dev/null
++++ b/test_min_max.py
+@@ -0,0 +1,12 @@
++from sympy import symbols, Min, Max, pycode
++
++# Define symbols
++a, b = symbols("a b")
++
++# Test Min
++min_expr = Min(a, b)
++print("Min output:", pycode(min_expr))
++
++# Test Max
++max_expr = Max(a, b)
++print("Max output:", pycode(max_expr))

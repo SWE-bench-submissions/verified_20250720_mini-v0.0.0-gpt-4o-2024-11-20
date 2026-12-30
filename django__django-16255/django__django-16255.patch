@@ -1,0 +1,212 @@
+diff --git a/django/db/migrations/state.py b/django/db/migrations/state.py
+index 088f5c41f0..ede142ffb3 100644
+--- a/django/db/migrations/state.py
++++ b/django/db/migrations/state.py
+@@ -91,21 +91,20 @@ class ProjectState:
+     def __init__(self, models=None, real_apps=None):
+         self.models = models or {}
+         # Apps to include from main registry, usually unmigrated ones
+-        if real_apps:
+-            self.real_apps = real_apps if isinstance(real_apps, set) else set(real_apps)
+-        else:
+-            self.real_apps = set()
+-        self.is_delayed = False
++        assert real_apps is None or isinstance(real_apps, set), "real_apps must be a set or None"
++        self.real_apps = real_apps or set()
++self.real_apps = set()
++self.is_delayed = False
+         # {remote_model_key: {model_key: [(field_name, field)]}}
+-        self.relations = None
++self.relations = None
+ 
+-    def add_model(self, model_state):
++def add_model(self, model_state):
+         app_label, model_name = model_state.app_label, model_state.name_lower
+         self.models[(app_label, model_name)] = model_state
+         if 'apps' in self.__dict__:  # hasattr would cache the property
+             self.reload_model(app_label, model_name)
+ 
+-    def remove_model(self, app_label, model_name):
++def remove_model(self, app_label, model_name):
+         del self.models[app_label, model_name]
+         if 'apps' in self.__dict__:  # hasattr would cache the property
+             self.apps.unregister_model(app_label, model_name)
+@@ -113,7 +112,7 @@ class ProjectState:
+             # the cache automatically (#24513)
+             self.apps.clear_cache()
+ 
+-    def rename_model(self, app_label, old_name, new_name):
++def rename_model(self, app_label, old_name, new_name):
+         # Add a new model.
+         old_name_lower = old_name.lower()
+         new_name_lower = new_name.lower()
+@@ -142,7 +141,7 @@ class ProjectState:
+         self.remove_model(app_label, old_name_lower)
+         self.reload_model(app_label, new_name_lower, delay=True)
+ 
+-    def alter_model_options(self, app_label, model_name, options, option_keys=None):
++def alter_model_options(self, app_label, model_name, options, option_keys=None):
+         model_state = self.models[app_label, model_name]
+         model_state.options = {**model_state.options, **options}
+         if option_keys:
+@@ -151,35 +150,35 @@ class ProjectState:
+                     model_state.options.pop(key, False)
+         self.reload_model(app_label, model_name, delay=True)
+ 
+-    def alter_model_managers(self, app_label, model_name, managers):
++def alter_model_managers(self, app_label, model_name, managers):
+         model_state = self.models[app_label, model_name]
+         model_state.managers = list(managers)
+         self.reload_model(app_label, model_name, delay=True)
+ 
+-    def _append_option(self, app_label, model_name, option_name, obj):
++def _append_option(self, app_label, model_name, option_name, obj):
+         model_state = self.models[app_label, model_name]
+         model_state.options[option_name] = [*model_state.options[option_name], obj]
+         self.reload_model(app_label, model_name, delay=True)
+ 
+-    def _remove_option(self, app_label, model_name, option_name, obj_name):
++def _remove_option(self, app_label, model_name, option_name, obj_name):
+         model_state = self.models[app_label, model_name]
+         objs = model_state.options[option_name]
+         model_state.options[option_name] = [obj for obj in objs if obj.name != obj_name]
+         self.reload_model(app_label, model_name, delay=True)
+ 
+-    def add_index(self, app_label, model_name, index):
++def add_index(self, app_label, model_name, index):
+         self._append_option(app_label, model_name, 'indexes', index)
+ 
+-    def remove_index(self, app_label, model_name, index_name):
++def remove_index(self, app_label, model_name, index_name):
+         self._remove_option(app_label, model_name, 'indexes', index_name)
+ 
+-    def add_constraint(self, app_label, model_name, constraint):
++def add_constraint(self, app_label, model_name, constraint):
+         self._append_option(app_label, model_name, 'constraints', constraint)
+ 
+-    def remove_constraint(self, app_label, model_name, constraint_name):
++def remove_constraint(self, app_label, model_name, constraint_name):
+         self._remove_option(app_label, model_name, 'constraints', constraint_name)
+ 
+-    def add_field(self, app_label, model_name, name, field, preserve_default):
++def add_field(self, app_label, model_name, name, field, preserve_default):
+         # If preserve default is off, don't use the default for future state.
+         if not preserve_default:
+             field = field.clone()
+@@ -191,14 +190,14 @@ class ProjectState:
+         delay = not field.is_relation
+         self.reload_model(app_label, model_name, delay=delay)
+ 
+-    def remove_field(self, app_label, model_name, name):
++def remove_field(self, app_label, model_name, name):
+         model_state = self.models[app_label, model_name]
+         old_field = model_state.fields.pop(name)
+         # Delay rendering of relationships if it's not a relational field.
+         delay = not old_field.is_relation
+         self.reload_model(app_label, model_name, delay=delay)
+ 
+-    def alter_field(self, app_label, model_name, name, field, preserve_default):
++def alter_field(self, app_label, model_name, name, field, preserve_default):
+         if not preserve_default:
+             field = field.clone()
+             field.default = NOT_PROVIDED
+@@ -216,7 +215,7 @@ class ProjectState:
+         )
+         self.reload_model(app_label, model_name, delay=delay)
+ 
+-    def rename_field(self, app_label, model_name, old_name, new_name):
++def rename_field(self, app_label, model_name, old_name, new_name):
+         model_state = self.models[app_label, model_name]
+         # Rename the field.
+         fields = model_state.fields
+@@ -259,7 +258,7 @@ class ProjectState:
+                     ])
+         self.reload_model(app_label, model_name, delay=delay)
+ 
+-    def _find_reload_model(self, app_label, model_name, delay=False):
++def _find_reload_model(self, app_label, model_name, delay=False):
+         if delay:
+             self.is_delayed = True
+ 
+@@ -307,19 +306,19 @@ class ProjectState:
+ 
+         return related_models
+ 
+-    def reload_model(self, app_label, model_name, delay=False):
++def reload_model(self, app_label, model_name, delay=False):
+         if 'apps' in self.__dict__:  # hasattr would cache the property
+             related_models = self._find_reload_model(app_label, model_name, delay)
+             self._reload(related_models)
+ 
+-    def reload_models(self, models, delay=True):
++def reload_models(self, models, delay=True):
+         if 'apps' in self.__dict__:  # hasattr would cache the property
+             related_models = set()
+             for app_label, model_name in models:
+                 related_models.update(self._find_reload_model(app_label, model_name, delay))
+             self._reload(related_models)
+ 
+-    def _reload(self, related_models):
++def _reload(self, related_models):
+         # Unregister all related models
+         with self.apps.bulk_update():
+             for rel_app_label, rel_model_name in related_models:
+@@ -345,7 +344,7 @@ class ProjectState:
+         # Render all models
+         self.apps.render_multiple(states_to_be_rendered)
+ 
+-    def resolve_fields_and_relations(self):
++def resolve_fields_and_relations(self):
+         # Resolve fields.
+         for model_state in self.models.values():
+             for field_name, field in model_state.fields.items():
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/tests/auth_tests/settings.py b/tests/auth_tests/settings.py
+index 5de7f3be45..4755829745 100644
+--- a/tests/auth_tests/settings.py
++++ b/tests/auth_tests/settings.py
+@@ -17,3 +17,12 @@ AUTH_TEMPLATES = [{
+         ],
+     },
+ }]
++
++INSTALLED_APPS = [
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++    'django.contrib.sessions',
++    'django.contrib.messages',
++    'django.contrib.admin',
++    'django.contrib.sites',
++]
+diff --git a/tests/conftest.py b/tests/conftest.py
+new file mode 100644
+index 0000000000..c0dd9a236f
+--- /dev/null
++++ b/tests/conftest.py
+@@ -0,0 +1,24 @@
++import django
++from django.conf import settings
++
++def pytest_configure():
++    settings.configure(
++        INSTALLED_APPS=[
++            'django.contrib.auth',
++            'django.contrib.contenttypes',
++            'django.contrib.sessions',
++            'django.contrib.messages',
++            'django.contrib.admin',
++            'django.contrib.sites',
++        ],
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++        USE_TZ=True,
++    )
++    django.setup()
++    from django.apps import apps
++    print("Apps ready:", apps.ready)

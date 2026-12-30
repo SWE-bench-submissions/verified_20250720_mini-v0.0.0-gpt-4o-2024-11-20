@@ -1,0 +1,72 @@
+diff --git a/django/templatetags/filters.py b/django/templatetags/filters.py
+new file mode 100644
+index 0000000000..9b181a1863
+--- /dev/null
++++ b/django/templatetags/filters.py
+@@ -0,0 +1,14 @@
++from django import template
++from django.utils.html import escape
++from django.utils.safestring import mark_safe
++
++register = template.Library()
++
++@register.filter
++def escapeseq(value):
++    """
++    Escapes each item in a sequence.
++    """
++    if not isinstance(value, (list, tuple)):
++        return value
++    return [mark_safe(escape(item)) for item in value]
+diff --git a/test_escapeseq.py b/test_escapeseq.py
+new file mode 100644
+index 0000000000..8c09d15ad8
+--- /dev/null
++++ b/test_escapeseq.py
+@@ -0,0 +1,28 @@
++import os
++from django.conf import settings
++from django.template import Context, Template
++
++# Minimal Django settings for template rendering
++if not settings.configured:
++    settings.configure(
++        TEMPLATES=[
++            {
++                'BACKEND': 'django.template.backends.django.DjangoTemplates',
++                'DIRS': [],
++                'APP_DIRS': True,
++            }
++        ],
++        LOGGING_CONFIG=None,
++        LOGGING={},
++        INSTALLED_APPS=[],
++    )
++    import django
++    django.setup()
++
++# Test the escapeseq filter
++template_code = '{% load filters %} {{ some_list|escapeseq|join:"," }}'
++template = Template(template_code)
++context = Context({'some_list': ['<script>', 'hello', '<b>world</b>']})
++output = template.render(context)
++
++print(output)
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..bc3a20f4d0
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,12 @@
++INSTALLED_APPS = [
++'django.templatetags',
++]
++TEMPLATES = [
++{
++    'BACKEND': 'django.template.backends.django.DjangoTemplates',
++    'DIRS': [],
++    'APP_DIRS': True,
++}
++]
++LOGGING_CONFIG = None
++LOGGING = {}

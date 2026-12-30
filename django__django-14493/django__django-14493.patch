@@ -1,0 +1,57 @@
+diff --git a/django/contrib/staticfiles/storage.py b/django/contrib/staticfiles/storage.py
+index f957a667b2..5f23ccaf4c 100644
+--- a/django/contrib/staticfiles/storage.py
++++ b/django/contrib/staticfiles/storage.py
+@@ -222,6 +222,7 @@ class HashedFilesMixin:
+         return converter
+ 
+     def post_process(self, paths, dry_run=False, **options):
++        substitutions = False
+         """
+         Post process the given dictionary of files (called from collectstatic).
+ 
+@@ -281,6 +282,7 @@ class HashedFilesMixin:
+         yield from processed_adjustable_paths.values()
+ 
+     def _post_process(self, paths, adjustable_paths, hashed_files):
++        substitutions = False
+         # Sort the files by directory level
+         def path_level(name):
+             return len(name.split(os.sep))
+@@ -427,6 +429,8 @@ class ManifestFilesMixin(HashedFilesMixin):
+                          (self.manifest_name, self.manifest_version))
+ 
+     def post_process(self, *args, **kwargs):
++        substitutions = False
++        substitutions = False
+         self.hashed_files = {}
+         yield from super().post_process(*args, **kwargs)
+         if not kwargs.get('dry_run'):
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..6126c7a6d3
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,22 @@
++from django.conf import settings
++from django.contrib.staticfiles.storage import ManifestStaticFilesStorage
++
++# Configure minimal settings
++settings.configure(
++    STATIC_ROOT="/tmp/static",
++    STATIC_URL="/static/",
++    STATICFILES_DIRS=[],
++    STATICFILES_STORAGE="MyManifestStaticFilesStorage",
++)
++
++class MyManifestStaticFilesStorage(ManifestStaticFilesStorage):
++    max_post_process_passes = 0
++
++# Simulate the collectstatic process
++try:
++    storage = MyManifestStaticFilesStorage()
++    for _ in storage.post_process({}):
++        pass
++    print("No error occurred.")
++except Exception as e:
++    print(f"Error: {e}")

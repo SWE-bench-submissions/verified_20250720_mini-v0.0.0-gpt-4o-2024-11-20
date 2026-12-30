@@ -1,0 +1,66 @@
+diff --git a/django/db/migrations/serializer.py b/django/db/migrations/serializer.py
+index 27b5cbd379..851a832ed0 100644
+--- a/django/db/migrations/serializer.py
++++ b/django/db/migrations/serializer.py
+@@ -122,7 +122,7 @@ class EnumSerializer(BaseSerializer):
+         module = enum_class.__module__
+         v_string, v_imports = serializer_factory(self.value.value).serialize()
+         imports = {'import %s' % module, *v_imports}
+-        return "%s.%s(%s)" % (module, enum_class.__name__, v_string), imports
++        return "%s[\%s]" % (module, enum_class.__name__, self.value.name), imports
+ 
+ 
+ class FloatSerializer(BaseSimpleSerializer):
+diff --git a/test_enum_migration.py b/test_enum_migration.py
+new file mode 100644
+index 0000000000..9eb14ab40e
+--- /dev/null
++++ b/test_enum_migration.py
+@@ -0,0 +1,47 @@
++import os
++from django.conf import settings
++import django
++
++# Configure minimal Django settings
++os.environ['DJANGO_SETTINGS_MODULE'] = 'test_settings'
++settings.configure(
++    USE_I18N=True,
++    INSTALLED_APPS=[],
++)
++
++# Initialize Django
++django.setup()
++
++from enum import Enum
++from django.db import models
++from django.utils.translation import gettext_lazy as _
++
++class Status(Enum):
++    GOOD = _('Good')
++    BAD = _('Bad')
++
++class Item(models.Model):
++    status = models.CharField(default=Status.GOOD, max_length=128)
++
++    class Meta:
++        app_label = 'app'
++
++# Simulate migration serialization
++from django.db.migrations.writer import MigrationWriter
++from django.db.migrations.migration import Migration
++from django.db.migrations.operations import AddField
++
++# Subclass Migration to define operations
++class TestMigration(Migration):
++    operations = [
++        AddField(
++            model_name="Item",
++            name="status",
++            field=models.CharField(default=Status.GOOD, max_length=128),
++        )
++    ]
++
++# Serialize the migration
++migration = TestMigration("test_migration", "app")
++writer = MigrationWriter(migration)
++print(writer.as_string())

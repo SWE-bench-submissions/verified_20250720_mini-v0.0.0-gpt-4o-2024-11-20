@@ -1,0 +1,325 @@
+diff --git a/setup.py b/setup.py
+index a404f1fa5..2c6848797 100644
+--- a/setup.py
++++ b/setup.py
+@@ -15,22 +15,22 @@ if sys.version_info < (3, 5):
+     sys.exit(1)
+ 
+ install_requires = [
+-    'sphinxcontrib-applehelp',
+-    'sphinxcontrib-devhelp',
++    'sphinxcontrib-applehelp<=1.0.7',
++    'sphinxcontrib-devhelp<=1.0.5',
+     'sphinxcontrib-jsmath',
+-    'sphinxcontrib-htmlhelp',
+-    'sphinxcontrib-serializinghtml',
+-    'sphinxcontrib-qthelp',
+-    'Jinja2>=2.3',
++    'sphinxcontrib-htmlhelp<=2.0.4',
++    'sphinxcontrib-serializinghtml<=1.1.9',
++    'sphinxcontrib-qthelp<=1.0.6',
++    'Jinja2<3.0',
+     'Pygments>=2.0',
+     'docutils>=0.12',
+     'snowballstemmer>=1.1',
+     'babel>=1.3',
+-    'alabaster>=0.7,<0.8',
++    'alabaster>=0.7,<0.7.12',
+     'imagesize',
+     'requests>=2.5.0',
+     'setuptools',
+-    'packaging',
++    'packaging', 'markupsafe<=2.0.1',
+ ]
+ 
+ extras_require = {
+diff --git a/source/conf.py b/source/conf.py
+new file mode 100644
+index 000000000..70763ce8f
+--- /dev/null
++++ b/source/conf.py
+@@ -0,0 +1,5 @@
++
++project = 'Test Project'
++extensions = []
++master_doc = 'index'
++linkcheck_anchors = True
+diff --git a/source/index.rst b/source/index.rst
+new file mode 100644
+index 000000000..b1d5bc4d5
+--- /dev/null
++++ b/source/index.rst
+@@ -0,0 +1,4 @@
++Welcome to the test project.
++=============================
++
++`foo <https://google.com/test.txt#test>`_
+\ No newline at end of file
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index 9b54afc7c..c6bad830c 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -57,40 +57,40 @@ class AnchorCheckParser(HTMLParser):
+             if key in ('id', 'name') and value == self.search_anchor:
+                 self.found = True
+                 break
+-
+-
+-def check_anchor(response: requests.requests.Response, anchor: str) -> bool:
+-    """Reads HTML data from a response object `response` searching for `anchor`.
+-    Returns True if anchor was found, False otherwise.
+-    """
+-    parser = AnchorCheckParser(anchor)
+-    # Read file in chunks. If we find a matching anchor, we break
+-    # the loop early in hopes not to have to download the whole thing.
+-    for chunk in response.iter_content(chunk_size=4096, decode_unicode=True):
++        
++        
++        def check_anchor(response: requests.requests.Response, anchor: str) -> bool:
++        """Reads HTML data from a response object `response` searching for `anchor`.
++        Returns True if anchor was found, False otherwise.
++        """
++        parser = AnchorCheckParser(anchor)
++        # Read file in chunks. If we find a matching anchor, we break
++        # the loop early in hopes not to have to download the whole thing.
++        for chunk in response.iter_content(chunk_size=4096, decode_unicode=True):
+         if isinstance(chunk, bytes):    # requests failed to decode
+-            chunk = chunk.decode()      # manually try to decode it
+-
+-        parser.feed(chunk)
+-        if parser.found:
+-            break
++    chunk = chunk.decode()      # manually try to decode it
++    
++    parser.feed(chunk)
++    if parser.found:
++    break
+     parser.close()
+     return parser.found
+-
+-
+-class CheckExternalLinksBuilder(Builder):
+-    """
+-    Checks for broken external links.
+-    """
+-    name = 'linkcheck'
+-    epilog = __('Look for any errors in the above output or in '
+-                '%(outdir)s/output.txt')
+-
+-    def init(self) -> None:
++    
++    
++    class CheckExternalLinksBuilder(Builder):
++        """
++        Checks for broken external links.
++        """
++        name = 'linkcheck'
++        epilog = __('Look for any errors in the above output or in '
++        '%(outdir)s/output.txt')
++        
++        def init(self) -> None:
+         self.to_ignore = [re.compile(x) for x in self.app.config.linkcheck_ignore]
+         self.anchors_ignore = [re.compile(x)
+-                               for x in self.app.config.linkcheck_anchors_ignore]
++        for x in self.app.config.linkcheck_anchors_ignore]
+         self.auth = [(re.compile(pattern), auth_info) for pattern, auth_info
+-                     in self.app.config.linkcheck_auth]
++        in self.app.config.linkcheck_auth]
+         self.good = set()       # type: Set[str]
+         self.broken = {}        # type: Dict[str, str]
+         self.redirected = {}    # type: Dict[str, Tuple[str, int]]
+@@ -100,83 +100,92 @@ class CheckExternalLinksBuilder(Builder):
+         open(path.join(self.outdir, 'output.txt'), 'w').close()
+         # create JSON output file
+         open(path.join(self.outdir, 'output.json'), 'w').close()
+-
++        
+         # create queues and worker threads
+         self.wqueue = queue.Queue()  # type: queue.Queue
+         self.rqueue = queue.Queue()  # type: queue.Queue
+         self.workers = []  # type: List[threading.Thread]
+         for i in range(self.app.config.linkcheck_workers):
+-            thread = threading.Thread(target=self.check_thread)
+-            thread.setDaemon(True)
+-            thread.start()
+-            self.workers.append(thread)
+-
+-    def check_thread(self) -> None:
++        thread = threading.Thread(target=self.check_thread)
++        thread.setDaemon(True)
++        thread.start()
++        self.workers.append(thread)
++        
++        def check_thread(self) -> None:
+         kwargs = {
+-            'allow_redirects': True,
++        'allow_redirects': True,
+         }  # type: Dict
+         if self.app.config.linkcheck_timeout:
+-            kwargs['timeout'] = self.app.config.linkcheck_timeout
+-
++        kwargs['timeout'] = self.app.config.linkcheck_timeout
++        
+         def get_request_headers() -> Dict:
+-            url = urlparse(uri)
+-            candidates = ["%s://%s" % (url.scheme, url.netloc),
+-                          "%s://%s/" % (url.scheme, url.netloc),
+-                          uri,
+-                          "*"]
+-
+-            for u in candidates:
+-                if u in self.config.linkcheck_request_headers:
+-                    headers = dict(DEFAULT_REQUEST_HEADERS)
+-                    headers.update(self.config.linkcheck_request_headers[u])
+-                    return headers
+-
+-            return {}
+-
++        url = urlparse(uri)
++        candidates = ["%s://%s" % (url.scheme, url.netloc),
++        "%s://%s/" % (url.scheme, url.netloc),
++        uri,
++        "*"]
++        
++        for u in candidates:
++        if u in self.config.linkcheck_request_headers:
++        headers = dict(DEFAULT_REQUEST_HEADERS)
++        headers.update(self.config.linkcheck_request_headers[u])
++        return headers
++        
++        return {}
++        
+         def check_uri() -> Tuple[str, str, int]:
+-            # split off anchor
+-            if '#' in uri:
+-                req_url, anchor = uri.split('#', 1)
+-                for rex in self.anchors_ignore:
+-                    if rex.match(anchor):
+-                        anchor = None
+-                        break
+-            else:
+-                req_url = uri
+-                anchor = None
+-
+-            # handle non-ASCII URIs
+-            try:
+-                req_url.encode('ascii')
+-            except UnicodeError:
+-                req_url = encode_uri(req_url)
+-
+-            # Get auth info, if any
+-            for pattern, auth_info in self.auth:
+-                if pattern.match(uri):
+-                    break
++        # split off anchor
++        if '#' in uri:
++        req_url, anchor = uri.split('#', 1)
++        for rex in self.anchors_ignore:
++        if rex.match(anchor):
++        anchor = None
++        break
++        else:
++        req_url = uri
++        anchor = None
++        
++        # handle non-ASCII URIs
++        try:
++        req_url.encode('ascii')
++        except UnicodeError:
++        req_url = encode_uri(req_url)
++        
++        # Get auth info, if any
++        for pattern, auth_info in self.auth:
++        if pattern.match(uri):
++        break
++        else:
++        auth_info = None
++        
++        # update request headers for the URL
++        kwargs['headers'] = get_request_headers()
++        
++        try:
++        if anchor and self.app.config.linkcheck_anchors:
++            # Read the whole document and see if #anchor exists
++            response = requests.get(req_url, stream=True, config=self.app.config,
++            auth=auth_info, **kwargs)
++            found = check_anchor(response, unquote(anchor))
++            
++            if not found:
++            if response.status_code >= 400: raise HTTPError(response=response)
++            raise Exception(__("Anchor '%s' not found") % anchor)
++            if response.status_code >= 400: raise HTTPError(response=response)
+             else:
+-                auth_info = None
+-
+-            # update request headers for the URL
+-            kwargs['headers'] = get_request_headers()
+-
+-            try:
+-                if anchor and self.app.config.linkcheck_anchors:
+-                    # Read the whole document and see if #anchor exists
+-                    response = requests.get(req_url, stream=True, config=self.app.config,
+-                                            auth=auth_info, **kwargs)
+-                    found = check_anchor(response, unquote(anchor))
+-
+-                    if not found:
+-                        raise Exception(__("Anchor '%s' not found") % anchor)
+-                else:
++if response.status_code >= 400: raise HTTPError(response=response)
+                     try:
++if response.status_code >= 400: raise HTTPError(response=response)
+                         # try a HEAD request first, which should be easier on
++if response.status_code >= 400: raise HTTPError(response=response)
+                         # the server and the network
++if response.status_code >= 400: raise HTTPError(response=response)
+                         response = requests.head(req_url, config=self.app.config,
++if response.status_code >= 400: raise HTTPError(response=response)
+                                                  auth=auth_info, **kwargs)
++if response.status_code >= 400: raise HTTPError(response=response)
+                         response.raise_for_status()
++if response.status_code >= 400: raise HTTPError(response=response)
+                     except HTTPError:
+                         # retry with GET request if that fails, some servers
+                         # don't like HEAD requests.
+diff --git a/test_linkcheck.py b/test_linkcheck.py
+new file mode 100644
+index 000000000..01e5877fb
+--- /dev/null
++++ b/test_linkcheck.py
+@@ -0,0 +1,23 @@
++import os
++from sphinx.application import Sphinx
++
++# Create a minimal Sphinx project
++os.makedirs("source", exist_ok=True)
++with open("source/index.rst", "w") as f:
++    f.write("Welcome to the test project.\n=============================\n\n"
++            "`foo <https://google.com/test.txt#test>`_")
++
++# Configure Sphinx
++conf = """
++project = 'Test Project'
++extensions = []
++master_doc = 'index'
++linkcheck_anchors = True
++"""
++
++with open("source/conf.py", "w") as f:
++    f.write(conf)
++
++# Run the linkcheck builder
++app = Sphinx(srcdir="source", confdir="source", outdir="build", doctreedir="doctrees", buildername="linkcheck")
++app.build()
+diff --git a/tox.ini b/tox.ini
+index a61299979..e2baccc07 100644
+--- a/tox.ini
++++ b/tox.ini
+@@ -28,7 +28,7 @@ setenv =
+     PYTHONWARNINGS = all,ignore::ImportWarning:importlib._bootstrap_external,ignore::DeprecationWarning:site,ignore::DeprecationWarning:distutils
+     PYTEST_ADDOPTS = --color yes
+ commands=
+-    pytest --durations 25 {posargs}
++    pytest -rA --durations 25 {posargs}
+ 
+ [testenv:flake8]
+ basepython = python3

@@ -1,0 +1,34 @@
+diff --git a/lib/matplotlib/contour.py b/lib/matplotlib/contour.py
+index 144eadeae2..af65b203ce 100644
+--- a/lib/matplotlib/contour.py
++++ b/lib/matplotlib/contour.py
+@@ -1455,6 +1455,10 @@ class QuadContourSet(ContourSet):
+             args = args[3:]
+         else:
+             raise _api.nargs_error(fn, takes="from 1 to 4", given=nargs)
++        if z.dtype == bool:
++            z = z.astype(np.float64)
++            if "levels" not in kwargs:
++                kwargs["levels"] = [0.5]
+         z = ma.masked_invalid(z, copy=False)
+         self.zmax = float(z.max())
+         self.zmin = float(z.min())
+diff --git a/test_contour_bool.png b/test_contour_bool.png
+new file mode 100644
+index 0000000000..c05907222a
+Binary files /dev/null and b/test_contour_bool.png differ
+diff --git a/test_contour_bool.py b/test_contour_bool.py
+new file mode 100644
+index 0000000000..5648c04962
+--- /dev/null
++++ b/test_contour_bool.py
+@@ -0,0 +1,9 @@
++import matplotlib.pyplot as plt
++import numpy as np
++
++# Create a boolean 2D array
++boolean_2d_array = np.array([[True, True, False], [True, False, False], [False, False, False]])
++
++# Generate a contour plot without specifying levels
++plt.contour(boolean_2d_array)
++plt.savefig("test_contour_bool.png")

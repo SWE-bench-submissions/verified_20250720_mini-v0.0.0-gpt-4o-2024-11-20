@@ -1,0 +1,42 @@
+diff --git a/django/core/management/base.py b/django/core/management/base.py
+index abc6f79a15..c28bb82465 100644
+--- a/django/core/management/base.py
++++ b/django/core/management/base.py
+@@ -676,3 +676,13 @@ class LabelCommand(BaseCommand):
+         raise NotImplementedError(
+             "subclasses of LabelCommand must provide a handle_label() method"
+         )
++
++    def add_subparsers(self, **kwargs):
++        """
++        Override the add_subparsers method to ensure subparsers inherit
++        custom error handling and other configurations.
++        """
++        subparsers = super().add_subparsers(**kwargs)
++        subparsers._parser_class = type(self)  # Ensure subparsers use CommandParser
++        return subparsers
++
+diff --git a/django/core/management/commands/cheeses.py b/django/core/management/commands/cheeses.py
+new file mode 100644
+index 0000000000..75e622204c
+--- /dev/null
++++ b/django/core/management/commands/cheeses.py
+@@ -0,0 +1,18 @@
++from django.conf import settings
++
++from django.core.management import BaseCommand
++
++class Command(BaseCommand):
++    def add_arguments(self, parser):
++        subparsers = parser.add_subparsers(required=True)
++        create = subparsers.add_parser("create")
++        create.add_argument("name")
++
++    def handle(self, *args, **options):
++        pass
++
++if __name__ == "__main__":
++    from django.core.management import execute_from_command_line
++    import sys
++    sys.argv = ["manage.py", "cheeses", "create"]
++    execute_from_command_line(sys.argv)

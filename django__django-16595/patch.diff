@@ -1,0 +1,64 @@
+diff --git a/django/db/migrations/operations/fields.py b/django/db/migrations/operations/fields.py
+index cd3aab43ad..df1d3794df 100644
+--- a/django/db/migrations/operations/fields.py
++++ b/django/db/migrations/operations/fields.py
+@@ -67,6 +67,8 @@ class FieldOperation(Operation):
+         )
+ 
+     def reduce(self, operation, app_label):
++        if isinstance(operation, AlterField) and self.is_same_field_operation(operation):
++            return [operation]
+         return super().reduce(operation, app_label) or not operation.references_field(
+             self.model_name, self.name, app_label
+         )
+@@ -192,6 +194,8 @@ class RemoveField(FieldOperation):
+             and operation.name_lower == self.model_name_lower
+         ):
+             return [operation]
++        if isinstance(operation, AlterField) and self.is_same_field_operation(operation):
++            return [operation]
+         return super().reduce(operation, app_label)
+ 
+ 
+diff --git a/test_optimizer.py b/test_optimizer.py
+new file mode 100644
+index 0000000000..c36caed075
+--- /dev/null
++++ b/test_optimizer.py
+@@ -0,0 +1,36 @@
++from django.db.migrations.operations.fields import AlterField, AddField
++from django.db.migrations.optimizer import MigrationOptimizer
++from django.db import models
++
++# Define the operations
++operations = [
++    AddField(
++        model_name="book",
++        name="title",
++        field=models.CharField(max_length=256, null=True),
++    ),
++    AlterField(
++        model_name="book",
++        name="title",
++        field=models.CharField(max_length=128, null=True),
++    ),
++    AlterField(
++        model_name="book",
++        name="title",
++        field=models.CharField(max_length=128, null=True, help_text="help"),
++    ),
++    AlterField(
++        model_name="book",
++        name="title",
++        field=models.CharField(max_length=128, null=True, help_text="help", default=None),
++    ),
++]
++
++# Run the optimizer
++optimizer = MigrationOptimizer()
++optimized_operations = optimizer.optimize(operations[1:], "books")
++
++# Print the result
++print("Optimized Operations:")
++for op in optimized_operations:
++    print(op)

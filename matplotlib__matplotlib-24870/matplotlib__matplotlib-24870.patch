@@ -1,0 +1,41 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..faee220ed7
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,14 @@
++from sympy import exp
++from sympy.physics import units
++from sympy.physics.units.systems.si import SI
++
++expr = units.second / (units.ohm * units.farad)
++dim = SI._collect_factor_and_dimension(expr)[1]
++
++assert SI.get_dimension_system().is_dimensionless(dim)
++
++buggy_expr = 100 + exp(expr)
++try:
++    SI._collect_factor_and_dimension(buggy_expr)
++except ValueError as e:
++    print("Caught expected ValueError:", e)
+diff --git a/sympy/physics/units/unitsystem.py b/sympy/physics/units/unitsystem.py
+index 3daf84c108..4c9de2cdff 100644
+--- a/sympy/physics/units/unitsystem.py
++++ b/sympy/physics/units/unitsystem.py
+@@ -1,4 +1,6 @@
++import sympy
+ """
++import sympy
+ Unit system for physical quantities; include definition of constants.
+ """
+ 
+@@ -192,6 +194,9 @@ def _collect_factor_and_dimension(self, expr):
+         elif isinstance(expr, Function):
+             fds = [self._collect_factor_and_dimension(
+                 arg) for arg in expr.args]
++            if expr.func == sympy.exp:
++                if not self.get_dimension_system().is_dimensionless(fds[0][1]):
++                    raise ValueError(f"Dimension of \"{expr}\" is {fds[0][1]}, but it should be Dimension(1)")
+             return (expr.func(*(f[0] for f in fds)),
+                     *(d[1] for d in fds))
+         elif isinstance(expr, Dimension):

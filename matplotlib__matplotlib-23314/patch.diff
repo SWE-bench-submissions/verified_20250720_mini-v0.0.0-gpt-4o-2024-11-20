@@ -1,0 +1,47 @@
+diff --git a/lib/mpl_toolkits/mplot3d/axes3d.py b/lib/mpl_toolkits/mplot3d/axes3d.py
+index 9db44b7994..6ad91b4815 100644
+--- a/lib/mpl_toolkits/mplot3d/axes3d.py
++++ b/lib/mpl_toolkits/mplot3d/axes3d.py
+@@ -3246,3 +3246,16 @@ def get_test_data(delta=0.05):
+     Y = Y * 10
+     Z = Z * 500
+     return X, Y, Z
++
++    def set_visible(self, b):
++        """
++        Override set_visible to handle 3D-specific components.
++
++        Parameters
++        ----------
++        b : bool
++            Visibility state.
++        """
++        super().set_visible(b)  # Call the base implementation
++        for child in self.get_children():  # Hide all child artists
++            child.set_visible(b)
+diff --git a/output/test_set_visible_fix_output.png b/output/test_set_visible_fix_output.png
+new file mode 100644
+index 0000000000..d91da1ccef
+Binary files /dev/null and b/output/test_set_visible_fix_output.png differ
+diff --git a/test_set_visible_fix.py b/test_set_visible_fix.py
+new file mode 100644
+index 0000000000..2803ffc45a
+--- /dev/null
++++ b/test_set_visible_fix.py
+@@ -0,0 +1,12 @@
++import matplotlib.pyplot as plt
++
++# Create a figure with two 3D subplots
++fig, (ax1, ax2) = plt.subplots(1, 2, subplot_kw={'projection': '3d'})
++ax1.scatter(1, 1, 1)
++ax2.scatter(1, 1, 1, c='r')
++
++# Set the first subplot to be invisible
++ax1.set_visible(False)
++
++# Display the figure
++plt.savefig("test_set_visible_fix_output.png")
+diff --git a/test_set_visible_fix_output.png b/test_set_visible_fix_output.png
+new file mode 100644
+index 0000000000..d91da1ccef
+Binary files /dev/null and b/test_set_visible_fix_output.png differ

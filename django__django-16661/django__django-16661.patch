@@ -1,0 +1,38 @@
+diff --git a/astropy/units/decorators.py b/astropy/units/decorators.py
+index 8bece5a850..59b07b6a4c 100644
+--- a/astropy/units/decorators.py
++++ b/astropy/units/decorators.py
+@@ -220,10 +220,12 @@ class QuantityInput:
+             # Call the original function with any equivalencies in force.
+             with add_enabled_equivalencies(self.equivalencies):
+                 return_ = wrapped_function(*func_args, **func_kwargs)
+-            if wrapped_signature.return_annotation is not inspect.Signature.empty:
+-                return return_.to(wrapped_signature.return_annotation)
+-            else:
+-                return return_
++                if wrapped_signature.return_annotation is not inspect.Signature.empty:
++                if wrapped_signature.return_annotation is type(None):
++                    return None
++                    return return_.to(wrapped_signature.return_annotation)
++                else:
++                    return return_
+ 
+         return wrapper
+ 
+diff --git a/test_quantity_input_fix.py b/test_quantity_input_fix.py
+new file mode 100644
+index 0000000000..a15a4cf7ec
+--- /dev/null
++++ b/test_quantity_input_fix.py
+@@ -0,0 +1,11 @@
++import astropy.units as u
++
++class PoC(object):
++
++    @u.quantity_input
++    def __init__(self, voltage: u.V) -> None:
++        pass
++
++if __name__ == '__main__':
++    poc = PoC(1. * u.V)
++    print("Test passed: No exception raised.")

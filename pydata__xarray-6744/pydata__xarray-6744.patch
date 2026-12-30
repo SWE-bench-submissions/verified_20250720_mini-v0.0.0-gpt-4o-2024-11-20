@@ -1,0 +1,51 @@
+diff --git a/astropy/table/table.py b/astropy/table/table.py
+index 5afe2127a3..a9a8252e1e 100644
+--- a/astropy/table/table.py
++++ b/astropy/table/table.py
+@@ -1243,6 +1243,17 @@ class Table:
+         # mixin class
+         if (not isinstance(data, Column) and not data_is_mixin
+                 and isinstance(data, np.ndarray) and len(data.dtype) > 1):
++            import warnings
++            warnings.warn("Structured ndarray will no longer be converted to NdarrayMixin in version 5.2. Wrap your data in Column to maintain compatibility.", FutureWarning)
++            from astropy import __version__
++                if __version__ >= "5.2":
++                    return None
++                    # Placeholder for skipping transformation in version 5.2 and later
++                return
++                # Skip transformation for version 5.2 and later
++                if isinstance(data, np.ndarray):
++                pass
++        else:
+             data = data.view(NdarrayMixin)
+             data_is_mixin = True
+ 
+diff --git a/pyproject.toml b/pyproject.toml
+index 4e84dd196b..3c3d00c32d 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -1,5 +1,5 @@
+ [build-system]
+-requires = ["setuptools",
++requires = ["setuptools==68.0.0",
+             "setuptools_scm>=6.2",
+             "wheel",
+             "cython==0.29.22",
+diff --git a/test_ndarray_mixin.py b/test_ndarray_mixin.py
+new file mode 100644
+index 0000000000..394b9287ff
+--- /dev/null
++++ b/test_ndarray_mixin.py
+@@ -0,0 +1,12 @@
++import numpy as np
++from astropy.table import Table, NdarrayMixin, Column
++
++# Structured array
++data = np.array([(1, 'a'), (2, 'b')], dtype=[('x', int), ('y', 'U1')])
++
++# Add structured array to table
++t = Table()
++t['col'] = data
++
++# Check type of column
++print(f"Column type: {type(t['col'])}")

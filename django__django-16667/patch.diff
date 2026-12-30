@@ -1,0 +1,74 @@
+diff --git a/django/forms/widgets.py b/django/forms/widgets.py
+index 842b73e95c..a51fae1cb2 100644
+--- a/django/forms/widgets.py
++++ b/django/forms/widgets.py
+@@ -1155,6 +1155,7 @@ class SelectDateWidget(Widget):
+         if y is not None and m is not None and d is not None:
+             input_format = get_format("DATE_INPUT_FORMATS")[0]
+             input_format = formats.sanitize_strftime_format(input_format)
++            if not (1 <= int(m) <= 12 and 1 <= int(d) <= 31 and 1 <= int(y) <= 9999): raise ValueError("Invalid date components")
+             try:
+                 date_value = datetime.date(int(y), int(m), int(d))
+             except ValueError:
+diff --git a/test_select_date_widget.py b/test_select_date_widget.py
+new file mode 100644
+index 0000000000..31bd89357d
+--- /dev/null
++++ b/test_select_date_widget.py
+@@ -0,0 +1,25 @@
++from django.conf import settings
++from django.forms import SelectDateWidget
++from django.utils.datastructures import MultiValueDict
++
++# Configure minimal Django settings
++settings.configure(
++    USE_I18N=False,
++    USE_L10N=False,
++    USE_TZ=False,
++    DATE_INPUT_FORMATS=["%Y-%m-%d"]
++)
++
++# Simulate a request with an excessively large year value
++data = MultiValueDict({
++    "my_date_year": ["1234567821345678"],
++    "my_date_month": ["1"],
++    "my_date_day": ["1"]
++})
++
++widget = SelectDateWidget()
++try:
++    result = widget.value_from_datadict(data, {}, "my_date")
++    print("Result:", result)
++except Exception as e:
++    print("Error:", e)
+diff --git a/test_valid_date_input.py b/test_valid_date_input.py
+new file mode 100644
+index 0000000000..392fed0f75
+--- /dev/null
++++ b/test_valid_date_input.py
+@@ -0,0 +1,25 @@
++from django.conf import settings
++from django.forms import SelectDateWidget
++from django.utils.datastructures import MultiValueDict
++
++# Configure minimal Django settings
++settings.configure(
++    USE_I18N=False,
++    USE_L10N=False,
++    USE_TZ=False,
++    DATE_INPUT_FORMATS=["%Y-%m-%d"]
++)
++
++# Simulate a request with valid date values
++data = MultiValueDict({
++    "my_date_year": ["2023"],
++    "my_date_month": ["10"],
++    "my_date_day": ["24"]
++})
++
++widget = SelectDateWidget()
++try:
++    result = widget.value_from_datadict(data, {}, "my_date")
++    print("Result:", result)
++except Exception as e:
++    print("Error:", e)
