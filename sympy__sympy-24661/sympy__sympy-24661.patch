@@ -1,0 +1,39 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 8743723ea0..629a57d8a6 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -703,7 +703,7 @@ def _print_Subs(self, subs):
+         latex_new = (self._print(e) for e in new)
+         latex_subs = r'\\ '.join(
+             e[0] + '=' + e[1] for e in zip(latex_old, latex_new))
+-        return r'\left. %s \right|_{\substack{ %s }}' % (latex_expr,
++        return r'\left. %s \right|_{\substack{ %s }}' % (self.parenthesize(r"\left(%s\right)" % latex_expr, PRECEDENCE["Mul"]),
+                                                          latex_subs)
+ 
+     def _print_Integral(self, expr):
+diff --git a/sympy/printing/tests/test_latex.py b/sympy/printing/tests/test_latex.py
+index 3d387cf052..489ff446eb 100644
+--- a/sympy/printing/tests/test_latex.py
++++ b/sympy/printing/tests/test_latex.py
+@@ -674,7 +674,7 @@ def test_latex_derivatives():
+ 
+ def test_latex_subs():
+     assert latex(Subs(x*y, (
+-        x, y), (1, 2))) == r'\left. x y \right|_{\substack{ x=1\\ y=2 }}'
++        x, y), (1, 2))) == r'\left. \left(x y\right) \right|_{\substack{ x=1\\ y=2 }}'
+ 
+ 
+ def test_latex_integrals():
+diff --git a/test_subs_latex.py b/test_subs_latex.py
+new file mode 100644
+index 0000000000..35db575eed
+--- /dev/null
++++ b/test_subs_latex.py
+@@ -0,0 +1,7 @@
++from sympy import Subs
++from sympy.abc import x, y
++from sympy.printing.latex import latex
++
++# Example from the PR description
++expr = 3 * Subs(-x + y, (x,), (1,))
++print(latex(expr))

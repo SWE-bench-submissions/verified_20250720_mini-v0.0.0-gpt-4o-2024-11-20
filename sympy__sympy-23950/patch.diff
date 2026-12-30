@@ -1,0 +1,341 @@
+diff --git a/sympy/core/tests/test_args.py b/sympy/core/tests/test_args.py
+index 171312eba7..03c7c40554 100644
+--- a/sympy/core/tests/test_args.py
++++ b/sympy/core/tests/test_args.py
+@@ -1026,7 +1026,7 @@ def test_sympy__sets__conditionset__ConditionSet():
+ 
+ def test_sympy__sets__contains__Contains():
+     from sympy.sets.fancysets import Range
+-    from sympy.sets.contains import Contains
++    from sympy.sets.common import Contains
+     assert _test_args(Contains(x, Range(0, 10, 2)))
+ 
+ 
+diff --git a/sympy/functions/elementary/tests/test_piecewise.py b/sympy/functions/elementary/tests/test_piecewise.py
+index c8bf38878d..de27f5ddb0 100644
+--- a/sympy/functions/elementary/tests/test_piecewise.py
++++ b/sympy/functions/elementary/tests/test_piecewise.py
+@@ -22,7 +22,7 @@
+ from sympy.logic.boolalg import (And, ITE, Not, Or)
+ from sympy.matrices.expressions.matexpr import MatrixSymbol
+ from sympy.printing import srepr
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.sets import Interval
+ from sympy.solvers.solvers import solve
+ from sympy.testing.pytest import raises, slow
+diff --git a/sympy/printing/pretty/tests/test_pretty.py b/sympy/printing/pretty/tests/test_pretty.py
+index 7806e7aac0..0455c6d5b6 100644
+--- a/sympy/printing/pretty/tests/test_pretty.py
++++ b/sympy/printing/pretty/tests/test_pretty.py
+@@ -37,7 +37,7 @@
+ from sympy.series.limits import Limit
+ from sympy.series.order import O
+ from sympy.series.sequences import (SeqAdd, SeqFormula, SeqMul, SeqPer)
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import Range
+ from sympy.sets.sets import (Complement, FiniteSet, Intersection, Interval, Union)
+ from sympy.codegen.ast import (Assignment, AddAugmentedAssignment,
+diff --git a/sympy/printing/tests/test_latex.py b/sympy/printing/tests/test_latex.py
+index 428c754466..2bbdd33186 100644
+--- a/sympy/printing/tests/test_latex.py
++++ b/sympy/printing/tests/test_latex.py
+@@ -60,7 +60,7 @@
+ from sympy.series.order import Order
+ from sympy.series.sequences import (SeqAdd, SeqFormula, SeqMul, SeqPer)
+ from sympy.sets.conditionset import ConditionSet
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import (ComplexRegion, ImageSet, Range)
+ from sympy.sets.ordinals import Ordinal, OrdinalOmega, OmegaPower
+ from sympy.sets.powerset import PowerSet
+diff --git a/sympy/printing/tests/test_mathml.py b/sympy/printing/tests/test_mathml.py
+index 8d5049de23..9db43351fe 100644
+--- a/sympy/printing/tests/test_mathml.py
++++ b/sympy/printing/tests/test_mathml.py
+@@ -49,7 +49,7 @@
+ from sympy.printing.mathml import (MathMLPresentationPrinter,
+     MathMLPrinter, MathMLContentPrinter, mathml)
+ from sympy.series.limits import Limit
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import Range
+ from sympy.sets.sets import (Interval, Union, SymmetricDifference,
+     Complement, FiniteSet, Intersection, ProductSet)
+diff --git a/sympy/sets/__init__.py b/sympy/sets/__init__.py
+index 8b909c0b5e..d59d2ce5b7 100644
+--- a/sympy/sets/__init__.py
++++ b/sympy/sets/__init__.py
+@@ -3,7 +3,7 @@
+         DisjointUnion)
+ 
+ from .fancysets import ImageSet, Range, ComplexRegion
+-from .contains import Contains
++from .common import Contains
+ from .conditionset import ConditionSet
+ from .ordinals import Ordinal, OmegaPower, ord0
+ from .powerset import PowerSet
+diff --git a/sympy/sets/contains.py b/sympy/sets/common.py
+similarity index 69%
+rename from sympy/sets/contains.py
+rename to sympy/sets/common.py
+index b2d4268d12..3a74453880 100644
+--- a/sympy/sets/contains.py
++++ b/sympy/sets/common.py
+@@ -2,7 +2,7 @@
+ from sympy.core.relational import Eq, Ne
+ from sympy.logic.boolalg import BooleanFunction
+ from sympy.utilities.misc import func_name
+-from .sets import Set
++
+ 
+ 
+ class Contains(BooleanFunction):
+@@ -29,6 +29,7 @@ class Contains(BooleanFunction):
+     @classmethod
+     def eval(cls, x, s):
+ 
++        from sympy.sets.sets import Set
+         if not isinstance(s, Set):
+             raise TypeError('expecting Set, not %s' % func_name(s))
+ 
+@@ -45,4 +46,15 @@ def binary_symbols(self):
+             isinstance(i, (Eq, Ne))])
+ 
+     def as_set(self):
++        print("DEBUG: as_set method called")
++        from sympy import FiniteSet, EmptySet, Contains
++        print("DEBUG: contains result =", result)
++        result = self.args[1].contains(self.args[0])
++        if result is S.true:
++            return FiniteSet(self.args[0])
++        elif result is S.false:
++            return EmptySet()
++        else:
++            return Contains(self.args[0], self.args[1])
++        return FiniteSet(self.args[0]) if self.args[1].contains(self.args[0]) else EmptySet()
+         raise NotImplementedError()
+diff --git a/sympy/sets/conditionset.py b/sympy/sets/conditionset.py
+index 97c80f0d05..42311148b4 100644
+--- a/sympy/sets/conditionset.py
++++ b/sympy/sets/conditionset.py
+@@ -9,7 +9,7 @@
+ from sympy.logic.boolalg import And, as_Boolean
+ from sympy.utilities.iterables import sift, flatten, has_dups
+ from sympy.utilities.exceptions import sympy_deprecation_warning
+-from .contains import Contains
++from .common import Contains
+ from .sets import Set, Union, FiniteSet, SetKind
+ 
+ 
+diff --git a/sympy/sets/sets.py b/sympy/sets/sets.py
+index 206817593b..fafa2bcace 100644
+--- a/sympy/sets/sets.py
++++ b/sympy/sets/sets.py
+@@ -1,7 +1,7 @@
+ from typing import Any, Callable, Optional
+ from functools import reduce
+ from collections import defaultdict
+-import inspect
++from sympy.sets.common import Contains
+ 
+ from sympy.core.kind import Kind, UndefinedKind, NumberKind
+ from sympy.core.basic import Basic
+@@ -304,8 +304,10 @@ def _sup(self):
+         raise NotImplementedError("(%s)._sup" % self)
+ 
+     def contains(self, other):
++        print("DEBUG: contains called with:", other)
+         """
+         Returns a SymPy value indicating whether ``other`` is contained
++        print("DEBUG: contains result:", Contains(other, self))
+         in ``self``: ``true`` if it is, ``false`` if it is not, else
+         an unevaluated ``Contains`` expression (or, as in the case of
+         ConditionSet and a union of FiniteSet/Intervals, an expression
+@@ -338,7 +340,7 @@ def contains(self, other):
+         >>> _ is S.true
+         False
+         """
+-        from .contains import Contains
++        from .common import Contains
+         other = sympify(other, strict=True)
+ 
+         c = self._contains(other)
+@@ -1193,21 +1195,18 @@ def _boundary(self):
+         return FiniteSet(*finite_points)
+ 
+     def _contains(self, other):
++        print("DEBUG: _contains called with:", other)
+         if (not isinstance(other, Expr) or other is S.NaN
+             or other.is_real is False or other.has(S.ComplexInfinity)):
+                 # if an expression has zoo it will be zoo or nan
+                 # and neither of those is real
+                 return false
+ 
+-        if self.start is S.NegativeInfinity and self.end is S.Infinity:
+-            if other.is_real is not None:
+-                return other.is_real
+-
+-        d = Dummy()
+-        return self.as_relational(d).subs(d, other)
+-
+-    def as_relational(self, x):
+         """Rewrite an interval in terms of inequalities and logic operators."""
++            if other.has(Symbol):
++                return self.as_relational(other)
++            else:
++                return other.is_real
+         x = sympify(x)
+         if self.right_open:
+             right = x < self.end
+diff --git a/sympy/sets/tests/test_contains.py b/sympy/sets/tests/test_contains.py
+index 1973fed19c..88254c96e2 100644
+--- a/sympy/sets/tests/test_contains.py
++++ b/sympy/sets/tests/test_contains.py
+@@ -3,7 +3,7 @@
+ from sympy.core.relational import Eq
+ from sympy.core.singleton import S
+ from sympy.core.symbol import Symbol
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.sets import (FiniteSet, Interval)
+ from sympy.testing.pytest import raises
+ 
+diff --git a/sympy/sets/tests/test_fancysets.py b/sympy/sets/tests/test_fancysets.py
+index 3582d5aabb..b4d8cf7189 100644
+--- a/sympy/sets/tests/test_fancysets.py
++++ b/sympy/sets/tests/test_fancysets.py
+@@ -1,6 +1,6 @@
+ 
+ from sympy.core.expr import unchanged
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import (ImageSet, Range, normalize_theta_set,
+                                   ComplexRegion)
+ from sympy.sets.sets import (FiniteSet, Interval, Union, imageset,
+diff --git a/sympy/sets/tests/test_powerset.py b/sympy/sets/tests/test_powerset.py
+index 0e3fb1aad3..0a0564edf3 100644
+--- a/sympy/sets/tests/test_powerset.py
++++ b/sympy/sets/tests/test_powerset.py
+@@ -1,7 +1,7 @@
+ from sympy.core.expr import unchanged
+ from sympy.core.singleton import S
+ from sympy.core.symbol import Symbol
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import Interval
+ from sympy.sets.powerset import PowerSet
+ from sympy.sets.sets import FiniteSet
+diff --git a/sympy/sets/tests/test_sets.py b/sympy/sets/tests/test_sets.py
+index 4d20f5f22e..b79f64f31a 100644
+--- a/sympy/sets/tests/test_sets.py
++++ b/sympy/sets/tests/test_sets.py
+@@ -15,7 +15,7 @@
+ from sympy.matrices.common import MatrixKind
+ from sympy.matrices.dense import Matrix
+ from sympy.polys.rootoftools import rootof
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import (ImageSet, Range)
+ from sympy.sets.sets import (Complement, DisjointUnion, FiniteSet, Intersection, Interval, ProductSet, Set, SymmetricDifference, Union, imageset, SetKind)
+ from mpmath import mpi
+diff --git a/sympy/solvers/tests/test_solveset.py b/sympy/solvers/tests/test_solveset.py
+index 1bee4452ec..01eb59b65d 100644
+--- a/sympy/solvers/tests/test_solveset.py
++++ b/sympy/solvers/tests/test_solveset.py
+@@ -26,7 +26,7 @@
+ from sympy.matrices.immutable import ImmutableDenseMatrix
+ from sympy.polys.polytools import Poly
+ from sympy.polys.rootoftools import CRootOf
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.conditionset import ConditionSet
+ from sympy.sets.fancysets import ImageSet, Range
+ from sympy.sets.sets import (Complement, FiniteSet,
+diff --git a/sympy/stats/drv.py b/sympy/stats/drv.py
+index 13517e0f6d..796b67451a 100644
+--- a/sympy/stats/drv.py
++++ b/sympy/stats/drv.py
+@@ -23,7 +23,7 @@
+ from sympy.stats.symbolic_probability import Probability
+ from sympy.sets.fancysets import Range, FiniteSet
+ from sympy.sets.sets import Union
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.utilities import filldedent
+ from sympy.core.sympify import _sympify
+ 
+diff --git a/sympy/stats/frv_types.py b/sympy/stats/frv_types.py
+index 1ea9ca18c3..5cc1ec05d9 100644
+--- a/sympy/stats/frv_types.py
++++ b/sympy/stats/frv_types.py
+@@ -28,7 +28,7 @@
+ from sympy.functions.elementary.exponential import log
+ from sympy.functions.elementary.piecewise import Piecewise
+ from sympy.logic.boolalg import Or
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import Range
+ from sympy.sets.sets import (Intersection, Interval)
+ from sympy.functions.special.beta_functions import beta as beta_fn
+diff --git a/sympy/stats/stochastic_process_types.py b/sympy/stats/stochastic_process_types.py
+index 24c33339ce..eec2a33a1b 100644
+--- a/sympy/stats/stochastic_process_types.py
++++ b/sympy/stats/stochastic_process_types.py
+@@ -28,7 +28,7 @@
+ from sympy.matrices.expressions.special import Identity
+ from sympy.matrices.immutable import ImmutableMatrix
+ from sympy.sets.conditionset import ConditionSet
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import Range
+ from sympy.sets.sets import (FiniteSet, Intersection, Interval, Set, Union)
+ from sympy.solvers.solveset import linsolve
+diff --git a/sympy/stats/tests/test_stochastic_process.py b/sympy/stats/tests/test_stochastic_process.py
+index a2d9927a0d..ec7daad762 100644
+--- a/sympy/stats/tests/test_stochastic_process.py
++++ b/sympy/stats/tests/test_stochastic_process.py
+@@ -16,7 +16,7 @@
+ from sympy.matrices.dense import Matrix
+ from sympy.matrices.expressions.matexpr import MatrixSymbol
+ from sympy.matrices.immutable import ImmutableMatrix
+-from sympy.sets.contains import Contains
++from sympy.sets.common import Contains
+ from sympy.sets.fancysets import Range
+ from sympy.sets.sets import (FiniteSet, Interval)
+ from sympy.stats import (DiscreteMarkovChain, P, TransitionMatrixOf, E,
+diff --git a/test_contains_as_set.py b/test_contains_as_set.py
+new file mode 100644
+index 0000000000..0604df4c02
+--- /dev/null
++++ b/test_contains_as_set.py
+@@ -0,0 +1,13 @@
++from sympy import Symbol, S, Contains, Piecewise
++
++# Test Contains.as_set
++x = Symbol('x', real=True)
++contains_expr = Contains(x, S.Reals)
++print("Contains.as_set():", contains_expr.as_set())
++
++# Test Piecewise with Contains
++try:
++    piecewise_expr = Piecewise((6, Contains(x, S.Reals)), (7, True))
++    print("Piecewise with Contains:", piecewise_expr)
++except AttributeError as e:
++    print("Error:", e)
+diff --git a/test_contains_as_set_debug.py b/test_contains_as_set_debug.py
+new file mode 100644
+index 0000000000..95c3f8a2ac
+--- /dev/null
++++ b/test_contains_as_set_debug.py
+@@ -0,0 +1,9 @@
++from sympy import Symbol, S, Contains
++
++
++x = Symbol("x", real=True)
++# Test Contains.as_set in isolation
++print("DEBUG: S.Reals.contains(x) =", S.Reals.contains(x))
++x = Symbol('x', real=True)
++contains_expr = Contains(x, S.Reals)
++print("DEBUG: Contains.as_set() result:", contains_expr.as_set())
